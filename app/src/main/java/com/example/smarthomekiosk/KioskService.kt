@@ -353,20 +353,6 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         sendBroadcast(reloadIntent)
     }
 
-    override fun getLogsJson(): String {
-        val json = JSONObject().apply {
-            put("exitReasons", KioskLogger.getSystemExitReasons(this@KioskService))
-            put("latestCrash", KioskLogger.getLatestCrash(this@KioskService))
-            put("appLogs", KioskLogger.getAppLogs(this@KioskService, 400))
-            put("fullReport", KioskLogger.buildFullDiagnosticReport(this@KioskService))
-        }
-        return json.toString()
-    }
-
-    override fun onClearLogs() {
-        KioskLogger.clearLogs(this@KioskService)
-    }
-
     override fun onUpdateSettings(dashboardUrl: String?, ignoreSslErrors: Boolean?, pinProtectionEnabled: Boolean?) {
         Log.i("KioskService", "Updating settings remotely: url=$dashboardUrl, ignoreSsl=$ignoreSslErrors, pinProtection=$pinProtectionEnabled")
         if (dashboardUrl != null) {
