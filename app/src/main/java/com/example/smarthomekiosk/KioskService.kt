@@ -122,6 +122,11 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        KioskLogger.w("KioskService", "Foreground service timeout (startId=$startId, fgsType=$fgsType) — stopping cleanly")
+        stopSelf()
+    }
+
     private fun startNetworkServices() {
         if (settings.kioskEnabled && settings.httpPassword.isNotEmpty()) {
             httpServer = KioskHttpServer(this, settings.httpPort, settings.httpPassword, this).apply {
@@ -150,9 +155,9 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val hasCameraPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                 val type = if (hasCameraPerm && settings.motionDetectionEnabled) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
                 } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 }
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

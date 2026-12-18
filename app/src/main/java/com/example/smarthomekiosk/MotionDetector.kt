@@ -129,7 +129,7 @@ class MotionDetector(
     private fun stopBackgroundThread() {
         backgroundThread?.quitSafely()
         try {
-            backgroundThread?.join()
+            backgroundThread?.join(1000)
         } catch (e: Exception) {
             // Ignore
         }

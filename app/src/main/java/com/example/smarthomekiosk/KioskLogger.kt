@@ -208,6 +208,9 @@ object KioskLogger {
             ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED (OS Signal)"
             ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
             ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+            14 -> "FREEZER"
+            15 -> "PACKAGE_STATE_CHANGE"
+            16 -> "PACKAGE_UPDATED (App/WebView Update)"
             else -> "UNKNOWN(${info.reason})"
         }
         val pssMb = info.pss / 1024L
