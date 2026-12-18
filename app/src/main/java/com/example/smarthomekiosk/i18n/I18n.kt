@@ -180,4 +180,18 @@ object Strings {
     fun updateChangelog(lang: String) = if (lang == "de") "Changelog / Neuerungen:" else "Changelog / What's New:"
     fun updateInstallBtn(lang: String) = if (lang == "de") "Herunterladen & Installieren" else "Download & Install"
     fun updateDownloading(lang: String, percent: Int) = if (lang == "de") "Update wird heruntergeladen... $percent%" else "Downloading update... $percent%"
+
+    // Diagnostics & Logs
+    fun sectionLogs(lang: String) = if (lang == "de") "Diagnose & Logs" else "Diagnostics & Logs"
+    fun openLogsBtn(lang: String) = if (lang == "de") "Absturz- & App-Logs anzeigen" else "View Crash & App Logs"
+    fun logsTitle(lang: String) = if (lang == "de") "Diagnose & Logs" else "Diagnostics & Logs"
+    fun logsTabOverview(lang: String) = if (lang == "de") "Übersicht" else "Overview"
+    fun logsTabExits(lang: String) = if (lang == "de") "System-Abstürze" else "System Exits"
+    fun logsTabAppLog(lang: String) = if (lang == "de") "App-Log" else "App Log"
+    fun logsRefresh(lang: String) = if (lang == "de") "Aktualisieren" else "Refresh"
+    fun logsCopy(lang: String) = if (lang == "de") "Kopieren" else "Copy"
+    fun logsCopiedToast(lang: String) = if (lang == "de") "Diagnose-Bericht kopiert!" else "Diagnostic report copied!"
+    fun logsClear(lang: String) = if (lang == "de") "Löschen" else "Clear"
+    fun logsClearedToast(lang: String) = if (lang == "de") "Logs gelöscht!" else "Logs cleared!"
+    fun logsClose(lang: String) = if (lang == "de") "Schließen" else "Close"
 }

@@ -3,6 +3,8 @@ package com.example.smarthomekiosk.ui.main
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -28,10 +30,15 @@ import java.io.FileOutputStream
 import java.util.Locale
 import kotlinx.coroutines.launch
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -55,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,6 +74,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.smarthomekiosk.AppUpdater
 import com.example.smarthomekiosk.KioskDeviceAdminReceiver
+import com.example.smarthomekiosk.KioskLogger
 import com.example.smarthomekiosk.KioskService
 import com.example.smarthomekiosk.KioskSettings
 import com.example.smarthomekiosk.MainActivity
@@ -93,7 +102,9 @@ fun MainScreenContent(
     var currentUrl by remember { mutableStateOf(settings.dashboardUrl) }
     var showPasswordPrompt by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showLogsDialog by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var webViewKey by remember { mutableIntStateOf(0) }
     var swipeAccumulatedDistance by remember { mutableStateOf(0f) }
 
     var showUpdateDialog by remember { mutableStateOf<AppUpdater.UpdateInfo?>(null) }
@@ -173,20 +184,24 @@ fun MainScreenContent(
     ) {
         // Fullscreen WebView
         if (currentUrl.isNotEmpty()) {
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        setupWebView(this, ctx, settings)
-                        loadUrl(currentUrl)
-                        webViewRef = this
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+            key(webViewKey) {
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            setupWebView(this, ctx, settings) {
+                                webViewKey++
+                            }
+                            loadUrl(currentUrl)
+                            webViewRef = this
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         } else {
             Box(
                 modifier = Modifier
@@ -643,7 +658,17 @@ fun MainScreenContent(
                 onStartSetupWizard = {
                     showSettings = false
                     showSetupDialog = true
+                },
+                onOpenLogs = {
+                    showLogsDialog = true
                 }
+            )
+        }
+
+        if (showLogsDialog) {
+            LogsDialog(
+                effectiveLang = effectiveLang,
+                onDismiss = { showLogsDialog = false }
             )
         }
 
@@ -761,7 +786,8 @@ fun SettingsDialog(
     currentVersion: String,
     isCheckingForUpdates: Boolean,
     onCheckForUpdates: () -> Unit,
-    onStartSetupWizard: () -> Unit
+    onStartSetupWizard: () -> Unit,
+    onOpenLogs: () -> Unit
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -1180,6 +1206,17 @@ fun SettingsDialog(
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
+                    // 4b. Diagnostics & Logs
+                    Text(Strings.sectionLogs(effectiveLang), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
+                    OutlinedButton(
+                        onClick = onOpenLogs,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(Strings.openLogsBtn(effectiveLang))
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
                     // 5. Setup Wizard
                     Text(Strings.wizardTitle(effectiveLang), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
                     OutlinedButton(
@@ -1246,7 +1283,148 @@ fun SettingsDialog(
     }
 }
 
-private fun setupWebView(webView: WebView, context: Context, settings: KioskSettings) {
+@Composable
+fun LogsDialog(
+    effectiveLang: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+
+    val logContent = remember(selectedTab, refreshTick) {
+        when (selectedTab) {
+            0 -> KioskLogger.buildFullDiagnosticReport(context)
+            1 -> KioskLogger.getSystemExitReasons(context) + "\n\n--- LETZTER APP-ABSTURZ ---\n" + KioskLogger.getLatestCrash(context)
+            else -> KioskLogger.getAppLogs(context, 400)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeContentPadding(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = Strings.logsTitle(effectiveLang),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        0 to Strings.logsTabOverview(effectiveLang),
+                        1 to Strings.logsTabExits(effectiveLang),
+                        2 to Strings.logsTabAppLog(effectiveLang)
+                    ).forEach { (idx, label) ->
+                        val isSelected = selectedTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { selectedTab = idx }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = logContent,
+                            color = Color(0xFFCBD5E1),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { refreshTick++ },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(Strings.logsRefresh(effectiveLang), fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val full = KioskLogger.buildFullDiagnosticReport(context)
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Neo Kiosk Logs", full))
+                            Toast.makeText(context, Strings.logsCopiedToast(effectiveLang), Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(Strings.logsCopy(effectiveLang), fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            KioskLogger.clearLogs(context)
+                            refreshTick++
+                            Toast.makeText(context, Strings.logsClearedToast(effectiveLang), Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(Strings.logsClear(effectiveLang), fontSize = 12.sp)
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(Strings.logsClose(effectiveLang))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun setupWebView(
+    webView: WebView,
+    context: Context,
+    settings: KioskSettings,
+    onRenderProcessCrash: () -> Unit = {}
+) {
     webView.settings.apply {
         javaScriptEnabled = true
         domStorageEnabled = true
@@ -1276,9 +1454,48 @@ private fun setupWebView(webView: WebView, context: Context, settings: KioskSett
             injectSpeechPolyfill(view)
             injectAudioPolyfill(view)
         }
+
+        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail != null) {
+                "didCrash=${detail.didCrash()}, priority=${detail.rendererPriorityAtExit()}"
+            } else {
+                "detail=unavailable"
+            }
+            KioskLogger.e("WebView", "Render process gone! $info — recreating WebView")
+            (context as? Activity)?.runOnUiThread {
+                onRenderProcessCrash()
+            }
+            return true
+        }
+
+        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+            super.onReceivedError(view, request, error)
+            if (request?.isForMainFrame == true) {
+                val msg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && error != null) {
+                    "code=${error.errorCode} desc=${error.description}"
+                } else {
+                    "unknown error"
+                }
+                KioskLogger.e("WebView", "Main-frame load error for ${request.url}: $msg")
+            }
+        }
+
+        override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+            super.onReceivedHttpError(view, request, errorResponse)
+            if (request?.isForMainFrame == true) {
+                KioskLogger.w("WebView", "Main-frame HTTP ${errorResponse?.statusCode} for ${request.url}")
+            }
+        }
     }
 
     webView.webChromeClient = object : WebChromeClient() {
+        override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+            if (consoleMessage != null && consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                KioskLogger.e("WebConsole", "${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})")
+            }
+            return super.onConsoleMessage(consoleMessage)
+        }
+
         override fun onPermissionRequest(request: PermissionRequest?) {
             request?.let {
                 val resources = it.resources
@@ -1754,6 +1971,142 @@ class AndroidSpeechInterface(
                 textToSpeech?.stop()
             } catch (e: Exception) {
                 Log.e("AndroidSpeechInterface", "Error stopping TTS", e)
+            }
+        }
+    }
+}
+
+@Composable
+fun LogsDialog(
+    effectiveLang: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+
+    val logContent = remember(selectedTab, refreshTick) {
+        when (selectedTab) {
+            0 -> KioskLogger.buildFullDiagnosticReport(context)
+            1 -> KioskLogger.getSystemExitReasons(context) + "\n\n--- LETZTER APP-ABSTURZ ---\n" + KioskLogger.getLatestCrash(context)
+            else -> KioskLogger.getAppLogs(context, 400)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeContentPadding(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = Strings.logsTitle(effectiveLang),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        0 to Strings.logsTabOverview(effectiveLang),
+                        1 to Strings.logsTabExits(effectiveLang),
+                        2 to Strings.logsTabAppLog(effectiveLang)
+                    ).forEach { (idx, label) ->
+                        val isSelected = selectedTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { selectedTab = idx }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = logContent,
+                            color = Color(0xFFCBD5E1),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { refreshTick++ },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(Strings.logsRefresh(effectiveLang), fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val full = KioskLogger.buildFullDiagnosticReport(context)
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Neo Kiosk Logs", full))
+                            Toast.makeText(context, Strings.logsCopiedToast(effectiveLang), Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(Strings.logsCopy(effectiveLang), fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            KioskLogger.clearLogs(context)
+                            refreshTick++
+                            Toast.makeText(context, Strings.logsClearedToast(effectiveLang), Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(Strings.logsClear(effectiveLang), fontSize = 12.sp)
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(Strings.logsClose(effectiveLang))
+                    }
+                }
             }
         }
     }

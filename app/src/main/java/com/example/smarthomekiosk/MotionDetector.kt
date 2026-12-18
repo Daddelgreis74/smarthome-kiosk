@@ -62,7 +62,7 @@ class MotionDetector(
 
         val cameraId = getFrontCameraId()
         if (cameraId == null) {
-            Log.e("MotionDetector", "No front camera found!")
+            KioskLogger.e("MotionDetector", "No front camera found!")
             stop()
             return
         }
@@ -75,16 +75,17 @@ class MotionDetector(
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
+                    KioskLogger.w("MotionDetector", "Camera disconnected")
                     stop()
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
-                    Log.e("MotionDetector", "Camera error: $error")
+                    KioskLogger.e("MotionDetector", "Camera error: $error")
                     stop()
                 }
             }, backgroundHandler)
         } catch (e: Exception) {
-            Log.e("MotionDetector", "Failed to open camera", e)
+            KioskLogger.e("MotionDetector", "Failed to open camera", e)
             stop()
         }
     }
@@ -179,7 +180,7 @@ class MotionDetector(
                 }
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
-                    Log.e("MotionDetector", "Failed to configure capture session")
+                    KioskLogger.e("MotionDetector", "Failed to configure capture session")
                 }
             }
 
@@ -198,7 +199,7 @@ class MotionDetector(
                 device.createCaptureSession(targets, stateCallback, backgroundHandler)
             }
         } catch (e: Exception) {
-            Log.e("MotionDetector", "Error creating session", e)
+            KioskLogger.e("MotionDetector", "Error creating session", e)
         }
     }
 
@@ -216,7 +217,7 @@ class MotionDetector(
             }
             session.setRepeatingRequest(builder.build(), null, backgroundHandler)
         } catch (e: Exception) {
-            Log.e("MotionDetector", "Error starting repeating request", e)
+            KioskLogger.e("MotionDetector", "Error starting repeating request", e)
         }
     }
 
@@ -229,7 +230,7 @@ class MotionDetector(
                 removeDebugOverlay()
                 setupCaptureSession()
             } catch (e: Exception) {
-                Log.e("MotionDetector", "Error restarting session", e)
+                KioskLogger.e("MotionDetector", "Error restarting session", e)
             }
         }
     }

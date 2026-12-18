@@ -811,3 +811,30 @@ input:checked + .slider:before {
         justify-content: center;
     }
 }
+
+/* Diagnostics & Logs Card */
+.logs-card {
+    margin-top: 24px;
+}
+
+.logs-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.logs-viewer {
+    background: rgba(7, 10, 20, 0.85);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 16px;
+    color: #cbd5e1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    max-height: 420px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

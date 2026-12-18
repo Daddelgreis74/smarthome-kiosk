@@ -75,8 +75,10 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
             resetIdleTimer()
             
             Log.i("KioskService", "Service created successfully")
+            KioskLogger.i("KioskService", "Service created successfully")
         } catch (t: Throwable) {
             Log.e("KioskService", "Error during KioskService onCreate", t)
+            KioskLogger.e("KioskService", "Error during KioskService onCreate", t)
         }
     }
 
@@ -84,7 +86,7 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         // Handle explicit commands if sent via intent
         val command = intent?.getStringExtra("command")
         if (command == "RESTART_SERVICES") {
-            Log.i("KioskService", "Restarting background services with new settings")
+            KioskLogger.i("KioskService", "Restarting background services with new settings")
             try {
                 stopNetworkServices()
                 stopMotionDetection()
@@ -92,7 +94,7 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
                 startMotionDetection()
                 resetIdleTimer()
             } catch (e: Exception) {
-                Log.e("KioskService", "Error restarting services", e)
+                KioskLogger.e("KioskService", "Error restarting services", e)
             }
         }
         return START_STICKY
@@ -115,6 +117,7 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         }
         
         Log.i("KioskService", "Service destroyed")
+        KioskLogger.i("KioskService", "Service destroyed")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -350,6 +353,20 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         sendBroadcast(reloadIntent)
     }
 
+    override fun getLogsJson(): String {
+        val json = JSONObject().apply {
+            put("exitReasons", KioskLogger.getSystemExitReasons(this@KioskService))
+            put("latestCrash", KioskLogger.getLatestCrash(this@KioskService))
+            put("appLogs", KioskLogger.getAppLogs(this@KioskService, 400))
+            put("fullReport", KioskLogger.buildFullDiagnosticReport(this@KioskService))
+        }
+        return json.toString()
+    }
+
+    override fun onClearLogs() {
+        KioskLogger.clearLogs(this@KioskService)
+    }
+
     override fun onUpdateSettings(dashboardUrl: String?, ignoreSslErrors: Boolean?, pinProtectionEnabled: Boolean?) {
         Log.i("KioskService", "Updating settings remotely: url=$dashboardUrl, ignoreSsl=$ignoreSslErrors, pinProtection=$pinProtectionEnabled")
         if (dashboardUrl != null) {
@@ -363,6 +380,20 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         }
         val reloadIntent = Intent(ACTION_RELOAD_WEBVIEW).apply { setPackage(packageName) }
         sendBroadcast(reloadIntent)
+    }
+
+    override fun getLogsJson(): String {
+        val json = JSONObject().apply {
+            put("exitReasons", KioskLogger.getSystemExitReasons(this@KioskService))
+            put("latestCrash", KioskLogger.getLatestCrash(this@KioskService))
+            put("appLogs", KioskLogger.getAppLogs(this@KioskService, 400))
+            put("fullReport", KioskLogger.buildFullDiagnosticReport(this@KioskService))
+        }
+        return json.toString()
+    }
+
+    override fun onClearLogs() {
+        KioskLogger.clearLogs(this@KioskService)
     }
 
     // Notification Channel for Foreground Service

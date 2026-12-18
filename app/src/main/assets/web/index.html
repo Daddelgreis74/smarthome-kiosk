@@ -199,6 +199,24 @@
                     </section>
                 </div>
             </main>
+
+            <!-- Diagnostics & Logs Card -->
+            <section class="glass-card grid-card logs-card">
+                <div class="card-header">
+                    <span class="card-icon">🩺</span>
+                    <div>
+                        <h3 data-i18n="card_logs_title">Diagnose & Logs</h3>
+                        <p class="card-desc" data-i18n="card_logs_desc">Absturzberichte, System-Exit-Gründe und App-Logs vom Tablet abrufen.</p>
+                    </div>
+                </div>
+                <div class="logs-actions">
+                    <button id="load-logs-btn" class="btn primary-btn" data-i18n="btn_load_logs">🔄 Logs laden</button>
+                    <button id="copy-logs-btn" class="btn secondary-btn" data-i18n="btn_copy_logs">📋 Kopieren</button>
+                    <button id="download-logs-btn" class="btn secondary-btn" data-i18n="btn_download_logs">⬇️ Download (.txt)</button>
+                    <button id="clear-logs-btn" class="btn danger-btn" data-i18n="btn_clear_logs">🗑️ Löschen</button>
+                </div>
+                <pre id="logs-viewer" class="logs-viewer" data-i18n="logs_placeholder">Klicke auf „Logs laden“, um den Diagnose-Bericht vom Tablet abzurufen.</pre>
+            </section>
         </div>
     </div>
 

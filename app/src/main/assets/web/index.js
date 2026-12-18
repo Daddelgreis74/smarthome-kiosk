@@ -47,7 +47,18 @@ const translations = {
         toast_settings_saved: "Einstellungen erfolgreich gespeichert!",
         toast_cmd_success: "Befehl erfolgreich ausgeführt.",
         toast_cmd_error: "Fehler bei der Ausführung des Befehls.",
-        toast_login_error: "Ungültiges API-Passwort oder Verbindung fehlgeschlagen."
+        toast_login_error: "Ungültiges API-Passwort oder Verbindung fehlgeschlagen.",
+
+        // Diagnostics & Logs
+        card_logs_title: "Diagnose & Logs",
+        card_logs_desc: "Absturzberichte, System-Exit-Gründe und App-Logs vom Tablet abrufen.",
+        btn_load_logs: "🔄 Logs laden",
+        btn_copy_logs: "📋 Kopieren",
+        btn_download_logs: "⬇️ Download (.txt)",
+        btn_clear_logs: "🗑️ Löschen",
+        logs_placeholder: "Klicke auf „Logs laden“, um den Diagnose-Bericht vom Tablet abzurufen.",
+        toast_logs_copied: "Diagnose-Bericht in Zwischenablage kopiert!",
+        toast_logs_cleared: "Logs auf dem Tablet gelöscht."
     },
     en: {
         login_title: "Kiosk Login",
@@ -91,7 +102,18 @@ const translations = {
         toast_settings_saved: "Settings successfully saved!",
         toast_cmd_success: "Command executed successfully.",
         toast_cmd_error: "Error executing command.",
-        toast_login_error: "Invalid API password or connection failed."
+        toast_login_error: "Invalid API password or connection failed.",
+
+        // Diagnostics & Logs
+        card_logs_title: "Diagnostics & Logs",
+        card_logs_desc: "Fetch crash reports, system exit reasons, and app logs from the tablet.",
+        btn_load_logs: "🔄 Load Logs",
+        btn_copy_logs: "📋 Copy",
+        btn_download_logs: "⬇️ Download (.txt)",
+        btn_clear_logs: "🗑️ Clear",
+        logs_placeholder: "Click \"Load Logs\" to fetch the diagnostic report from the tablet.",
+        toast_logs_copied: "Diagnostic report copied to clipboard!",
+        toast_logs_cleared: "Logs cleared on tablet."
     }
 };
 
@@ -152,6 +174,14 @@ const kioskUrlInput = document.getElementById("kiosk-url-input");
 const kioskSslCheckbox = document.getElementById("kiosk-ssl-checkbox");
 const kioskPinCheckbox = document.getElementById("kiosk-pin-checkbox");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
+
+// Logs Elements
+const loadLogsBtn = document.getElementById("load-logs-btn");
+const copyLogsBtn = document.getElementById("copy-logs-btn");
+const downloadLogsBtn = document.getElementById("download-logs-btn");
+const clearLogsBtn = document.getElementById("clear-logs-btn");
+const logsViewer = document.getElementById("logs-viewer");
+let latestFullReport = "";
 
 // Initialize
 document.addEventListener("DOMContentLoaded", () => {
@@ -217,6 +247,71 @@ if (vol100Btn) {
 }
 
 reloadWebviewBtn.addEventListener("click", () => sendCommand("/api/webview/reload"));
+
+if (loadLogsBtn) {
+    loadLogsBtn.addEventListener("click", loadLogs);
+}
+
+if (copyLogsBtn) {
+    copyLogsBtn.addEventListener("click", async () => {
+        const text = latestFullReport || (logsViewer ? logsViewer.textContent : "");
+        if (!text) return;
+        const dict = translations[currentLang] || translations.de;
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast(dict.toast_logs_copied, "success");
+        } catch (e) {
+            showToast(dict.toast_cmd_error, "error");
+        }
+    });
+}
+
+if (downloadLogsBtn) {
+    downloadLogsBtn.addEventListener("click", () => {
+        const text = latestFullReport || (logsViewer ? logsViewer.textContent : "");
+        if (!text) return;
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "neo-kiosk-logs.txt";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    });
+}
+
+if (clearLogsBtn) {
+    clearLogsBtn.addEventListener("click", async () => {
+        const dict = translations[currentLang] || translations.de;
+        const success = await sendCommand("/api/logs/clear");
+        if (success) {
+            latestFullReport = "";
+            if (logsViewer) logsViewer.textContent = dict.toast_logs_cleared;
+            showToast(dict.toast_logs_cleared, "success");
+        }
+    });
+}
+
+async function loadLogs() {
+    const dict = translations[currentLang] || translations.de;
+    if (logsViewer) logsViewer.textContent = "...";
+    try {
+        const response = await fetch("/api/logs", {
+            headers: { "X-Kiosk-Password": apiPassword }
+        });
+        if (response.ok) {
+            const data = await response.json();
+            latestFullReport = data.fullReport || "";
+            if (logsViewer) logsViewer.textContent = latestFullReport || "Keine Logs vorhanden.";
+        } else {
+            if (logsViewer) logsViewer.textContent = dict.toast_cmd_error;
+        }
+    } catch (e) {
+        if (logsViewer) logsViewer.textContent = dict.toast_cmd_error;
+    }
+}
 
 saveSettingsBtn.addEventListener("click", () => {
     const url = kioskUrlInput.value.trim();

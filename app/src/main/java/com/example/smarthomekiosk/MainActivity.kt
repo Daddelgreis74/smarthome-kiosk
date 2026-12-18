@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        KioskLogger.i("MainActivity", "onCreate")
         
         try {
             settings = KioskSettings(this)
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
             // Check & request camera, microphone and notification permissions
             checkPermissions()
         } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "Error during early initialization", e)
+            KioskLogger.e("MainActivity", "Error during early initialization", e)
         }
 
         setContent {
@@ -149,10 +150,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        KioskLogger.i("MainActivity", "onDestroy")
         try {
             unregisterReceiver(screenReceiver)
         } catch (e: Exception) {
-            android.util.Log.w("MainActivity", "Error unregistering screenReceiver", e)
+            KioskLogger.w("MainActivity", "Error unregistering screenReceiver", e)
         }
     }
 
@@ -165,7 +167,7 @@ class MainActivity : ComponentActivity() {
                 startService(serviceIntent)
             }
         } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "Error starting KioskService", e)
+            KioskLogger.e("MainActivity", "Error starting KioskService", e)
         }
     }
 

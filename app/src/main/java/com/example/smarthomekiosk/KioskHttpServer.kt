@@ -29,6 +29,8 @@ class KioskHttpServer(
         fun getDeviceInfoJson(): String
         fun onReloadWebView()
         fun onUpdateSettings(dashboardUrl: String?, ignoreSslErrors: Boolean?, pinProtectionEnabled: Boolean?)
+        fun getLogsJson(): String
+        fun onClearLogs()
     }
 
     fun start() {
@@ -224,6 +226,14 @@ class KioskHttpServer(
                 path == "/api/device/info" && method == "GET" -> {
                     val info = listener.getDeviceInfoJson()
                     sendResponse(output, 200, "OK", info)
+                }
+                path == "/api/logs" && method == "GET" -> {
+                    val logsJson = listener.getLogsJson()
+                    sendResponse(output, 200, "OK", logsJson)
+                }
+                path == "/api/logs/clear" && method == "POST" -> {
+                    listener.onClearLogs()
+                    sendResponse(output, 200, "OK", "{\"success\":true}")
                 }
                 path == "/api/webview/reload" && method == "POST" -> {
                     listener.onReloadWebView()
