@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.smarthomekiosk"
         minSdk = 24
         targetSdk = 36
-        versionCode = 25
-        versionName = "5.3"
+        versionCode = 26
+        versionName = "5.4"
     }
 
     signingConfigs {

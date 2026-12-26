@@ -315,6 +315,7 @@ class KioskHttpServer(
                 val response = "HTTP/1.1 200 OK\r\n" +
                         "Content-Type: $contentType\r\n" +
                         "Content-Length: $size\r\n" +
+                        "Cache-Control: no-cache, no-store, must-revalidate\r\n" +
                         "Access-Control-Allow-Origin: *\r\n" +
                         "Connection: close\r\n\r\n"
                 output.write(response.toByteArray(Charsets.UTF_8))
