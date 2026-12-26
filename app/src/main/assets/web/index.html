@@ -3,224 +3,326 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Neo Kiosk - Remote Control</title>
+    <title>Smarthome Kiosk — Remote Console</title>
     <link rel="stylesheet" href="index.css">
 </head>
 <body>
-    <div class="bg-glow bg-glow-1"></div>
-    <div class="bg-glow bg-glow-2"></div>
-
-    <div class="app-container">
-        <!-- 1. LOGIN SCREEN -->
-        <div id="login-screen" class="glass-card login-card">
-            <div class="login-header-row">
-                <button id="login-lang-btn" class="btn lang-toggle-btn">🇬🇧 English</button>
+    <!-- 1. APPLE LOGIN SCREEN -->
+    <div id="login-screen" class="login-screen">
+        <div class="apple-card login-card">
+            <div class="login-top-actions">
+                <button id="login-theme-btn" class="pill-btn" type="button">☀️ Light</button>
+                <button id="login-lang-btn" class="pill-btn" type="button">EN</button>
             </div>
-            <div class="login-brand-icon">🔒</div>
-            <h2 data-i18n="login_title">Kiosk Login</h2>
-            <p class="subtitle" data-i18n="login_subtitle">Bitte gib das Kiosk-API-Passwort ein, um fortzufahren.</p>
-            <div class="input-group">
-                <input type="password" id="api-password" placeholder="API Passwort" autofocus>
-                <span class="focus-border"></span>
+            <div class="login-icon-badge">
+                <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
             </div>
-            <p id="login-error" class="error-msg"></p>
-            <button id="login-btn" class="btn primary-btn w-100" data-i18n="login_btn">Anmelden</button>
-        </div>
-
-        <!-- 2. DASHBOARD PANEL -->
-        <div id="dashboard-panel" class="dashboard-panel hidden">
-            <!-- Header -->
-            <header class="dashboard-header glass-card">
-                <div class="header-left">
-                    <div class="brand-badge">⚡</div>
-                    <div>
-                        <h1>Neo Kiosk</h1>
-                        <span class="header-subtitle" id="header-model">Smart Home Tablet</span>
-                    </div>
-                    <div class="status-indicator">
-                        <span class="dot active"></span>
-                        <span class="status-text" id="status-text" data-i18n="status_connected">Verbunden</span>
-                    </div>
-                </div>
-                <div class="header-right">
-                    <button id="dash-lang-btn" class="btn lang-toggle-btn">🇬🇧 EN</button>
-                    <button id="logout-btn" class="btn secondary-btn" data-i18n="logout_btn">Abmelden</button>
-                </div>
-            </header>
-
-            <!-- Hero: 4 Live Hardware Status Badges across the top -->
-            <section class="hero-status-grid glass-card">
-                <div class="hero-stat-card">
-                    <div class="hero-stat-icon">💡</div>
-                    <div class="hero-stat-info">
-                        <span class="hero-stat-label" data-i18n="stat_screen">Display Status</span>
-                        <span id="stat-screen" class="badge badge-success">...</span>
-                    </div>
-                </div>
-
-                <div class="hero-stat-card">
-                    <div class="hero-stat-icon">🔋</div>
-                    <div class="hero-stat-info">
-                        <span class="hero-stat-label" data-i18n="stat_battery">Batterie</span>
-                        <div class="battery-container">
-                            <div class="battery-body">
-                                <div id="battery-level-bar" class="battery-level"></div>
-                            </div>
-                            <span id="stat-battery" class="value">...</span>
-                            <span id="charging-icon" class="charging-icon hidden">⚡</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="hero-stat-card">
-                    <div class="hero-stat-icon">⚡</div>
-                    <div class="hero-stat-info">
-                        <span class="hero-stat-label" data-i18n="stat_ram">Freier RAM</span>
-                        <span id="stat-ram" class="value highlight-val">...</span>
-                    </div>
-                </div>
-
-                <div class="hero-stat-card">
-                    <div class="hero-stat-icon">📱</div>
-                    <div class="hero-stat-info">
-                        <span class="hero-stat-label" data-i18n="stat_model">Tablet Modell</span>
-                        <span id="stat-model" class="value">...</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Main 2-Column Content Grid -->
-            <main class="dashboard-grid">
-                <!-- Column 1: Steuerung & Audio -->
-                <div class="dashboard-col">
-                    <!-- Card: Display- & System-Steuerung -->
-                    <section class="glass-card grid-card control-card">
-                        <div class="card-header">
-                            <span class="card-icon">📱</span>
-                            <div>
-                                <h3 data-i18n="card_display_title">Display & Steuerung</h3>
-                                <p class="card-desc" data-i18n="card_display_desc">Direkte Steuerung von Bildschirm und Browseranzeige.</p>
-                            </div>
-                        </div>
-                        
-                        <div class="control-section">
-                            <label class="section-label" data-i18n="label_screen_power">Bildschirm Ein / Aus:</label>
-                            <div class="btn-group">
-                                <button id="screen-on-btn" class="btn success-btn" data-i18n="btn_screen_on">
-                                    <span>☀️</span> <span data-i18n="btn_screen_on_text">Display Ein</span>
-                                </button>
-                                <button id="screen-off-btn" class="btn danger-btn" data-i18n="btn_screen_off">
-                                    <span>🌙</span> <span data-i18n="btn_screen_off_text">Display Aus</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="divider-subtle"></div>
-
-                        <div class="control-section">
-                            <label class="section-label" data-i18n="label_webview_action">Kiosk WebView:</label>
-                            <button id="reload-webview-btn" class="btn warning-btn w-100" data-i18n="btn_reload_webview">
-                                <span>🔄</span> <span data-i18n="btn_reload_text">WebView neu laden</span>
-                            </button>
-                        </div>
-                    </section>
-
-                    <!-- Card: Audio & Lautstärke -->
-                    <section class="glass-card grid-card audio-card">
-                        <div class="card-header">
-                            <span class="card-icon">🔊</span>
-                            <div>
-                                <h3 data-i18n="card_volume_title">Lautstärke</h3>
-                                <p class="card-desc" data-i18n="card_volume_desc">Passe die Medienlautstärke des Tablets an.</p>
-                            </div>
-                        </div>
-
-                        <div class="volume-slider-box">
-                            <div class="volume-info-row">
-                                <span class="volume-icon">🔊</span>
-                                <span id="volume-val" class="volume-val-text">50%</span>
-                            </div>
-                            <input type="range" id="volume-slider" min="0" max="100" value="50">
-                        </div>
-
-                        <div class="volume-quick-actions">
-                            <button id="volume-mute-btn" class="btn secondary-btn" data-i18n="btn_mute">Stumm</button>
-                            <button id="vol-25-btn" class="btn secondary-btn">25%</button>
-                            <button id="vol-50-btn" class="btn secondary-btn">50%</button>
-                            <button id="vol-100-btn" class="btn secondary-btn">100%</button>
-                        </div>
-                    </section>
-                </div>
-
-                <!-- Column 2: Kiosk & Dashboard Einstellungen -->
-                <div class="dashboard-col">
-                    <section class="glass-card grid-card settings-card">
-                        <div class="card-header">
-                            <span class="card-icon">⚙️</span>
-                            <div>
-                                <h3 data-i18n="card_settings_title">Kiosk Einstellungen</h3>
-                                <p class="card-desc" data-i18n="card_settings_desc">Konfiguriere URL und Sicherheit des Tablets.</p>
-                            </div>
-                        </div>
-
-                        <div class="settings-form">
-                            <div class="input-group">
-                                <label for="kiosk-url-input" class="label-text" data-i18n="label_dash_url">Dashboard Server URL:</label>
-                                <input type="text" id="kiosk-url-input" placeholder="http://192.168.178.100:8443">
-                                <span class="helper-text" data-i18n="helper_dash_url">Die Webadresse deines Dashboards im lokalen Netzwerk.</span>
-                            </div>
-                            
-                            <div class="toggle-card">
-                                <div class="toggle-info">
-                                    <span class="toggle-title" data-i18n="label_ignore_ssl">Selbstsignierte SSL-Fehler ignorieren</span>
-                                    <span class="toggle-desc" data-i18n="desc_ignore_ssl">Erlaubt HTTPS mit lokalen oder selbstausgestellten Zertifikaten.</span>
-                                </div>
-                                <label class="switch">
-                                    <input type="checkbox" id="kiosk-ssl-checkbox">
-                                    <span class="slider round"></span>
-                                </label>
-                            </div>
-                            
-                            <div class="toggle-card">
-                                <div class="toggle-info">
-                                    <span class="toggle-title" data-i18n="label_pin_protection">PIN-Schutz für Einstellungen</span>
-                                    <span class="toggle-desc" data-i18n="desc_pin_protection">Sichert das Einstellungsmenü auf dem Tablet mit PIN ab.</span>
-                                </div>
-                                <label class="switch">
-                                    <input type="checkbox" id="kiosk-pin-checkbox">
-                                    <span class="slider round"></span>
-                                </label>
-                            </div>
-                            
-                            <div class="settings-action-box">
-                                <button id="save-settings-btn" class="btn primary-btn w-100" data-i18n="btn_save_settings">💾 Einstellungen speichern</button>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-            </main>
-
-            <!-- Diagnostics & Logs Card -->
-            <section class="glass-card grid-card logs-card">
-                <div class="card-header">
-                    <span class="card-icon">🩺</span>
-                    <div>
-                        <h3 data-i18n="card_logs_title">Diagnose & Logs</h3>
-                        <p class="card-desc" data-i18n="card_logs_desc">Absturzberichte, System-Exit-Gründe und App-Logs vom Tablet abrufen.</p>
-                    </div>
-                </div>
-                <div class="logs-actions">
-                    <button id="load-logs-btn" class="btn primary-btn" data-i18n="btn_load_logs">🔄 Logs laden</button>
-                    <button id="copy-logs-btn" class="btn secondary-btn" data-i18n="btn_copy_logs">📋 Kopieren</button>
-                    <button id="download-logs-btn" class="btn secondary-btn" data-i18n="btn_download_logs">⬇️ Download (.txt)</button>
-                    <button id="clear-logs-btn" class="btn danger-btn" data-i18n="btn_clear_logs">🗑️ Löschen</button>
-                </div>
-                <pre id="logs-viewer" class="logs-viewer" data-i18n="logs_placeholder">Klicke auf „Logs laden“, um den Diagnose-Bericht vom Tablet abzurufen.</pre>
-            </section>
+            <h1 class="login-title" data-i18n="login_title">Smarthome Kiosk</h1>
+            <p class="login-subtitle" data-i18n="login_subtitle">Gib das API-Passwort ein, um die Tablet-Konsole zu entsperren.</p>
+            <input type="password" id="api-password" class="apple-input login-input" placeholder="API Passwort" autofocus>
+            <p id="login-error" class="login-error"></p>
+            <button id="login-btn" class="apple-btn-primary w-100" data-i18n="login_btn">Anmelden</button>
         </div>
     </div>
 
-    <!-- Notification Toast -->
+    <!-- 2. DASHBOARD SHELL -->
+    <div id="dashboard-panel" class="app-shell hidden">
+        <!-- macOS Frosted Sidebar (Desktop) -->
+        <aside class="apple-sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-badge">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-name">Smarthome Kiosk</div>
+                    <div id="sidebar-model" class="brand-sub">Tablet Console</div>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-btn active" data-nav="overview" type="button">
+                    <span class="nav-icon nav-icon-blue">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                        </svg>
+                    </span>
+                    <span data-i18n="nav_overview">Übersicht & Steuerung</span>
+                </button>
+
+                <button class="nav-btn" data-nav="settings" type="button">
+                    <span class="nav-icon nav-icon-gray">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </span>
+                    <span data-i18n="nav_settings">Einstellungen</span>
+                </button>
+
+                <button class="nav-btn" data-nav="logs" type="button">
+                    <span class="nav-icon nav-icon-orange">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                    </span>
+                    <span data-i18n="nav_logs">Konsole & Logs</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sf-row"><span data-i18n="sb_app">App</span><span id="sb-version" class="mono">v—</span></div>
+                <div class="sf-row"><span>Android</span><span id="sb-android" class="mono">—</span></div>
+            </div>
+        </aside>
+
+        <!-- MAIN AREA -->
+        <div class="main-column">
+            <header class="apple-topbar">
+                <div class="topbar-left">
+                    <span id="conn-badge" class="status-pill status-green">
+                        <span class="status-dot"></span>
+                        <span id="conn-text" data-i18n="status_connected">Verbunden</span> · <span id="latency-val" class="mono">— ms</span>
+                    </span>
+                    <span id="topbar-device-info" class="topbar-meta"></span>
+                </div>
+                <div class="topbar-right">
+                    <button id="theme-toggle-btn" class="pill-btn" type="button">☀️ Light</button>
+                    <button id="lang-toggle-btn" class="pill-btn" type="button">EN</button>
+                    <button id="logout-btn" class="pill-btn pill-btn-danger" type="button" data-i18n="logout_btn">Abmelden</button>
+                </div>
+            </header>
+
+            <main class="content-wrap">
+                <!-- VIEW 1: OVERVIEW & CONTROLS -->
+                <section id="view-overview" class="view-section">
+                    <div class="section-header">
+                        <h1 class="page-title" data-i18n="hdr_overview">Übersicht & Steuerung</h1>
+                        <span id="hdr-model-badge" class="page-sub mono">—</span>
+                    </div>
+
+                    <!-- 4 Apple KPI Cards -->
+                    <div class="kpi-grid">
+                        <div class="apple-card kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label" data-i18n="kpi_display">Display</span>
+                                <span id="stat-screen-pill" class="mini-pill pill-green">—</span>
+                            </div>
+                            <div id="stat-screen" class="kpi-value">—</div>
+                            <div id="stat-screen-method" class="kpi-foot">—</div>
+                        </div>
+
+                        <div class="apple-card kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label" data-i18n="kpi_battery">Batterie</span>
+                                <span id="charging-badge" class="mini-text-green hidden">⚡ Lädt</span>
+                            </div>
+                            <div id="stat-battery" class="kpi-value mono">— %</div>
+                            <div class="progress-track">
+                                <div id="battery-bar" class="progress-fill fill-green" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="apple-card kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label" data-i18n="kpi_ram">Speicher (RAM)</span>
+                                <span id="stat-ram-pct" class="mini-text-blue mono">—</span>
+                            </div>
+                            <div id="stat-ram" class="kpi-value mono">— MB</div>
+                            <div class="progress-track">
+                                <div id="ram-bar" class="progress-fill fill-blue" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="apple-card kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-label" data-i18n="kpi_system">System</span>
+                                <span id="stat-latency-kpi" class="kpi-foot mono">— ms</span>
+                            </div>
+                            <div id="stat-version" class="kpi-value mono">v—</div>
+                            <div id="stat-mdns" class="kpi-foot">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Controls 2-Col -->
+                    <div class="controls-grid">
+                        <div class="apple-card control-card">
+                            <div class="card-head">
+                                <h2 data-i18n="ctrl_display_title">Display & WebView</h2>
+                                <p data-i18n="ctrl_display_desc">Bildschirm steuern oder Dashboard neu laden</p>
+                            </div>
+                            <div class="btn-row-2">
+                                <button id="screen-on-btn" class="apple-btn-tint-green" type="button" data-i18n="btn_screen_on">Display Ein</button>
+                                <button id="screen-off-btn" class="apple-btn-tint-red" type="button" data-i18n="btn_screen_off">Display Aus</button>
+                            </div>
+                            <button id="reload-webview-btn" class="apple-btn-primary w-100" type="button" data-i18n="btn_reload_wv">WebView neu laden</button>
+                        </div>
+
+                        <div class="apple-card control-card">
+                            <div class="card-head-row">
+                                <div>
+                                    <h2 data-i18n="ctrl_vol_title">Medienlautstärke</h2>
+                                    <p data-i18n="ctrl_vol_desc">Tablet-Ausgabe (STREAM_MUSIC)</p>
+                                </div>
+                                <span id="volume-val" class="vol-readout mono">— %</span>
+                            </div>
+                            <input type="range" id="volume-slider" class="apple-range" min="0" max="100" value="50">
+                            <div class="vol-quick-grid">
+                                <button class="vol-quick" data-vol="0" type="button" data-i18n="btn_mute">Stumm</button>
+                                <button class="vol-quick" data-vol="25" type="button">25%</button>
+                                <button class="vol-quick" data-vol="50" type="button">50%</button>
+                                <button class="vol-quick" data-vol="75" type="button">75%</button>
+                                <button class="vol-quick" data-vol="100" type="button">100%</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grouped Services List -->
+                    <div class="group-block">
+                        <div class="group-label" data-i18n="grp_services">Aktive Dienste</div>
+                        <div class="apple-card grouped-list">
+                            <div class="grouped-row">
+                                <span>WebView Dashboard</span>
+                                <span id="tbl-url" class="row-val mono">—</span>
+                            </div>
+                            <div class="grouped-row">
+                                <span>Kiosk Lock Task</span>
+                                <span id="tbl-kiosk" class="row-val">—</span>
+                            </div>
+                            <div class="grouped-row">
+                                <span data-i18n="row_motion">Kamera-Bewegungserkennung</span>
+                                <span id="tbl-motion" class="row-val">—</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW 2: SETTINGS -->
+                <section id="view-settings" class="view-section hidden">
+                    <div class="section-header">
+                        <h1 class="page-title" data-i18n="hdr_settings">Einstellungen</h1>
+                    </div>
+
+                    <div class="group-block">
+                        <div class="group-label" data-i18n="set_grp_dash">Dashboard & Sicherheit</div>
+                        <div class="apple-card grouped-list">
+                            <div class="grouped-row-col">
+                                <label for="kiosk-url-input" class="row-label" data-i18n="set_url_label">Dashboard Server URL</label>
+                                <input type="text" id="kiosk-url-input" class="apple-input mono" placeholder="https://192.168.178.100:8443">
+                            </div>
+                            <div class="grouped-row">
+                                <div>
+                                    <div class="row-title" data-i18n="set_ssl_title">SSL-Fehler ignorieren</div>
+                                    <div class="row-desc" data-i18n="set_ssl_desc">Selbstsignierte Zertifikate im lokalen Netz erlauben</div>
+                                </div>
+                                <label class="ios-switch"><input type="checkbox" id="kiosk-ssl-checkbox"><span class="ios-slider"></span></label>
+                            </div>
+                            <div class="grouped-row">
+                                <div>
+                                    <div class="row-title" data-i18n="set_pin_title">PIN-Schutz für Tablet-Menü</div>
+                                    <div class="row-desc" data-i18n="set_pin_desc">Einstellungsmenü am Tablet mit PIN schützen</div>
+                                </div>
+                                <label class="ios-switch"><input type="checkbox" id="kiosk-pin-checkbox"><span class="ios-slider"></span></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="group-block">
+                        <div class="group-label" data-i18n="set_grp_kiosk">Display & Kiosk-Modus</div>
+                        <div class="apple-card grouped-list">
+                            <div class="grouped-row">
+                                <div>
+                                    <div class="row-title" data-i18n="set_lock_title">Kiosk-Lock-Modus</div>
+                                    <div class="row-desc" data-i18n="set_lock_desc">Sperrt Zurück-Taste und App-Wechsel</div>
+                                </div>
+                                <label class="ios-switch"><input type="checkbox" id="kiosk-lock-checkbox"><span class="ios-slider"></span></label>
+                            </div>
+                            <div class="grouped-row grouped-row-wrap">
+                                <div>
+                                    <div class="row-title" data-i18n="set_method_title">Ausschalt-Methode</div>
+                                    <div class="row-desc" data-i18n="set_method_desc">Verhalten bei Inaktivitäts-Timeout</div>
+                                </div>
+                                <div class="seg-wrap">
+                                    <button class="seg-btn method-btn active" data-method="fake" type="button" data-i18n="method_fake">Schwarzbild</button>
+                                    <button class="seg-btn method-btn" data-method="system" type="button" data-i18n="method_system">System</button>
+                                    <button class="seg-btn method-btn" data-method="admin" type="button" data-i18n="method_admin">Admin</button>
+                                </div>
+                            </div>
+                            <div class="grouped-row">
+                                <span class="row-title" data-i18n="set_timeout_label">Display-Timeout (Minuten, 0 = Nie)</span>
+                                <input type="number" id="kiosk-timeout-input" class="apple-input input-small mono" min="0" max="1440" value="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="group-block">
+                        <div class="group-label" data-i18n="set_grp_motion">Bewegungserkennung</div>
+                        <div class="apple-card grouped-list">
+                            <div class="grouped-row">
+                                <div>
+                                    <div class="row-title" data-i18n="set_motion_title">Frontkamera-Erkennung</div>
+                                    <div class="row-desc" data-i18n="set_motion_desc">Weckt Display bei Bewegung vor dem Tablet</div>
+                                </div>
+                                <label class="ios-switch"><input type="checkbox" id="kiosk-motion-checkbox"><span class="ios-slider"></span></label>
+                            </div>
+                            <div class="grouped-row gap-4">
+                                <span class="row-title shrink-0" data-i18n="set_sens_label">Empfindlichkeit</span>
+                                <input type="range" id="kiosk-sens-slider" class="apple-range flex-1" min="10" max="95" value="50">
+                                <span id="kiosk-sens-val" class="mono text-blue" style="min-width: 42px; text-align: right;">50%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="save-bar">
+                        <button id="save-settings-btn" class="apple-btn-primary" type="button" data-i18n="btn_save_settings">Einstellungen sichern</button>
+                    </div>
+                </section>
+
+                <!-- VIEW 3: CONSOLE / LOGS -->
+                <section id="view-logs" class="view-section hidden">
+                    <div class="section-header section-header-wrap">
+                        <h1 class="page-title" data-i18n="hdr_logs">Konsole & Diagnose</h1>
+                        <div class="logs-toolbar">
+                            <label class="pill-toggle">
+                                <input type="checkbox" id="logs-autorefresh">
+                                <span>Auto (5s)</span>
+                            </label>
+                            <button id="load-logs-btn" class="apple-btn-primary btn-sm" type="button" data-i18n="btn_refresh">Aktualisieren</button>
+                            <button id="copy-logs-btn" class="pill-btn" type="button" data-i18n="btn_copy">Kopieren</button>
+                            <button id="download-logs-btn" class="pill-btn" type="button">.txt</button>
+                            <button id="clear-logs-btn" class="pill-btn pill-btn-danger" type="button" data-i18n="btn_clear">Löschen</button>
+                        </div>
+                    </div>
+
+                    <div class="apple-card console-card">
+                        <div class="console-filters">
+                            <div class="seg-wrap">
+                                <button class="seg-btn lvl-pill active" data-lvl="ALL" type="button" data-i18n="lvl_all">Alle</button>
+                                <button class="seg-btn lvl-pill" data-lvl="ERROR" type="button" data-i18n="lvl_error">Fehler</button>
+                                <button class="seg-btn lvl-pill" data-lvl="WARN" type="button" data-i18n="lvl_warn">Warnung</button>
+                                <button class="seg-btn lvl-pill" data-lvl="INFO" type="button">Info</button>
+                                <button class="seg-btn lvl-pill" data-lvl="EXIT" type="button">Exit</button>
+                            </div>
+                            <input type="text" id="logs-search" class="apple-input search-input" placeholder="Suchen (z.B. WebView, KioskService, RAM)...">
+                        </div>
+                        <div id="logs-viewer" class="logs-viewer mono"></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- MOBILE BOTTOM TAB BAR -->
+    <nav id="mobile-nav" class="mobile-tabbar hidden">
+        <button class="mnav-btn active" data-nav="overview" type="button" data-i18n="mnav_overview">Steuerung</button>
+        <button class="mnav-btn" data-nav="settings" type="button" data-i18n="mnav_settings">Einstellungen</button>
+        <button class="mnav-btn" data-nav="logs" type="button" data-i18n="mnav_logs">Konsole</button>
+    </nav>
+
+    <!-- TOAST -->
     <div id="toast" class="toast hidden"></div>
 
     <script src="index.js"></script>

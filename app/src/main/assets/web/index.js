@@ -1,194 +1,261 @@
 // State
 let apiPassword = "";
 let pollingTimer = null;
+let logsAutoTimer = null;
 let currentLang = localStorage.getItem("kiosk_web_lang") || "de";
+let currentTheme = localStorage.getItem("kiosk_web_theme") || "dark";
+let selectedMethod = "fake";
+let activeLogLevel = "ALL";
+let parsedLogEntries = [];
+let latestFullReport = "";
 
-// Dictionary (DE / EN)
 const translations = {
     de: {
-        login_title: "Kiosk Login",
-        login_subtitle: "Bitte gib das Kiosk-API-Passwort ein, um fortzufahren.",
+        login_title: "Smarthome Kiosk",
+        login_subtitle: "Gib das API-Passwort ein, um die Tablet-Konsole zu entsperren.",
         login_btn: "Anmelden",
         status_connected: "Verbunden",
+        status_offline: "Getrennt",
         logout_btn: "Abmelden",
-        
-        // Status Hero
-        stat_screen: "Display Status",
-        stat_battery: "Batterie",
-        stat_ram: "Freier RAM",
-        stat_model: "Tablet Modell",
-        
-        // Card 1: Control
-        card_display_title: "Display & Steuerung",
-        card_display_desc: "Direkte Steuerung von Bildschirm und Browseranzeige.",
-        label_screen_power: "Bildschirm Ein / Aus:",
-        btn_screen_on_text: "Display Ein",
-        btn_screen_off_text: "Display Aus",
-        label_webview_action: "Kiosk WebView:",
-        btn_reload_text: "WebView neu laden",
-        
-        // Card 2: Audio
-        card_volume_title: "Lautstärke",
-        card_volume_desc: "Passe die Medienlautstärke des Tablets an.",
+        nav_overview: "Übersicht & Steuerung",
+        nav_settings: "Einstellungen",
+        nav_logs: "Konsole & Logs",
+        mnav_overview: "Steuerung",
+        mnav_settings: "Einstellungen",
+        mnav_logs: "Konsole",
+        sb_app: "App",
+        hdr_overview: "Übersicht & Steuerung",
+        hdr_settings: "Einstellungen",
+        hdr_logs: "Konsole & Diagnose",
+        kpi_display: "Display",
+        kpi_battery: "Batterie",
+        kpi_ram: "Speicher (RAM)",
+        kpi_system: "System",
+        ctrl_display_title: "Display & WebView",
+        ctrl_display_desc: "Bildschirm steuern oder Dashboard neu laden",
+        btn_screen_on: "Display Ein",
+        btn_screen_off: "Display Aus",
+        btn_reload_wv: "WebView neu laden",
+        ctrl_vol_title: "Medienlautstärke",
+        ctrl_vol_desc: "Tablet-Ausgabe (STREAM_MUSIC)",
         btn_mute: "Stumm",
-        
-        // Card 3: Settings
-        card_settings_title: "Kiosk Einstellungen",
-        card_settings_desc: "Konfiguriere URL und Sicherheit des Tablets.",
-        label_dash_url: "Dashboard Server URL:",
-        helper_dash_url: "Die Webadresse deines Dashboards im lokalen Netzwerk.",
-        label_ignore_ssl: "Selbstsignierte SSL-Fehler ignorieren",
-        desc_ignore_ssl: "Erlaubt HTTPS mit lokalen oder selbstausgestellten Zertifikaten.",
-        label_pin_protection: "PIN-Schutz für Einstellungen",
-        desc_pin_protection: "Sichert das Einstellungsmenü auf dem Tablet mit PIN ab.",
-        btn_save_settings: "💾 Einstellungen speichern",
-        
-        // Feedback Toasts
-        toast_settings_saved: "Einstellungen erfolgreich gespeichert!",
-        toast_cmd_success: "Befehl erfolgreich ausgeführt.",
-        toast_cmd_error: "Fehler bei der Ausführung des Befehls.",
+        grp_services: "Aktive Dienste",
+        row_motion: "Kamera-Bewegungserkennung",
+        set_grp_dash: "Dashboard & Sicherheit",
+        set_url_label: "Dashboard Server URL",
+        set_ssl_title: "SSL-Fehler ignorieren",
+        set_ssl_desc: "Selbstsignierte Zertifikate im lokalen Netz erlauben",
+        set_pin_title: "PIN-Schutz für Tablet-Menü",
+        set_pin_desc: "Einstellungsmenü am Tablet mit PIN schützen",
+        set_grp_kiosk: "Display & Kiosk-Modus",
+        set_lock_title: "Kiosk-Lock-Modus",
+        set_lock_desc: "Sperrt Zurück-Taste und App-Wechsel",
+        set_method_title: "Ausschalt-Methode",
+        set_method_desc: "Verhalten bei Inaktivitäts-Timeout",
+        method_fake: "Schwarzbild",
+        method_system: "System",
+        method_admin: "Admin",
+        set_timeout_label: "Display-Timeout (Minuten, 0 = Nie)",
+        set_grp_motion: "Bewegungserkennung",
+        set_motion_title: "Frontkamera-Erkennung",
+        set_motion_desc: "Weckt Display bei Bewegung vor dem Tablet",
+        set_sens_label: "Empfindlichkeit",
+        btn_save_settings: "Einstellungen sichern",
+        btn_refresh: "Aktualisieren",
+        btn_copy: "Kopieren",
+        btn_clear: "Löschen",
+        lvl_all: "Alle",
+        lvl_error: "Fehler",
+        lvl_warn: "Warnung",
+        toast_settings_saved: "Einstellungen gesichert!",
+        toast_cmd_success: "Befehl ausgeführt.",
+        toast_cmd_error: "Fehler bei der Ausführung.",
         toast_login_error: "Ungültiges API-Passwort oder Verbindung fehlgeschlagen.",
-
-        // Diagnostics & Logs
-        card_logs_title: "Diagnose & Logs",
-        card_logs_desc: "Absturzberichte, System-Exit-Gründe und App-Logs vom Tablet abrufen.",
-        btn_load_logs: "🔄 Logs laden",
-        btn_copy_logs: "📋 Kopieren",
-        btn_download_logs: "⬇️ Download (.txt)",
-        btn_clear_logs: "🗑️ Löschen",
-        logs_placeholder: "Klicke auf „Logs laden“, um den Diagnose-Bericht vom Tablet abzurufen.",
-        toast_logs_copied: "Diagnose-Bericht in Zwischenablage kopiert!",
+        toast_logs_copied: "Diagnose-Bericht kopiert!",
         toast_logs_cleared: "Logs auf dem Tablet gelöscht."
     },
     en: {
-        login_title: "Kiosk Login",
-        login_subtitle: "Please enter the kiosk API password to continue.",
+        login_title: "Smarthome Kiosk",
+        login_subtitle: "Enter the API password to unlock the tablet console.",
         login_btn: "Sign In",
         status_connected: "Connected",
+        status_offline: "Disconnected",
         logout_btn: "Sign Out",
-        
-        // Status Hero
-        stat_screen: "Display Status",
-        stat_battery: "Battery",
-        stat_ram: "Free RAM",
-        stat_model: "Tablet Model",
-        
-        // Card 1: Control
-        card_display_title: "Display & Controls",
-        card_display_desc: "Direct controls for screen power and browser view.",
-        label_screen_power: "Display Power:",
-        btn_screen_on_text: "Screen On",
-        btn_screen_off_text: "Screen Off",
-        label_webview_action: "Kiosk WebView:",
-        btn_reload_text: "Reload WebView",
-        
-        // Card 2: Audio
-        card_volume_title: "Volume",
-        card_volume_desc: "Adjust media playback volume of the tablet.",
+        nav_overview: "Overview & Controls",
+        nav_settings: "Settings",
+        nav_logs: "Console & Logs",
+        mnav_overview: "Controls",
+        mnav_settings: "Settings",
+        mnav_logs: "Console",
+        sb_app: "App",
+        hdr_overview: "Overview & Controls",
+        hdr_settings: "Settings",
+        hdr_logs: "Console & Diagnostics",
+        kpi_display: "Display",
+        kpi_battery: "Battery",
+        kpi_ram: "Memory (RAM)",
+        kpi_system: "System",
+        ctrl_display_title: "Display & WebView",
+        ctrl_display_desc: "Control tablet screen or reload dashboard",
+        btn_screen_on: "Screen On",
+        btn_screen_off: "Screen Off",
+        btn_reload_wv: "Reload WebView",
+        ctrl_vol_title: "Media Volume",
+        ctrl_vol_desc: "Tablet output (STREAM_MUSIC)",
         btn_mute: "Mute",
-        
-        // Card 3: Settings
-        card_settings_title: "Kiosk Settings",
-        card_settings_desc: "Configure dashboard URL and security options.",
-        label_dash_url: "Dashboard Server URL:",
-        helper_dash_url: "The web address of your dashboard on the local network.",
-        label_ignore_ssl: "Ignore Self-Signed SSL Errors",
-        desc_ignore_ssl: "Allows HTTPS with local or self-signed certificates.",
-        label_pin_protection: "PIN Protection for Settings",
-        desc_pin_protection: "Locks the settings menu on the tablet with a PIN.",
-        btn_save_settings: "💾 Save Settings",
-        
-        // Feedback Toasts
-        toast_settings_saved: "Settings successfully saved!",
-        toast_cmd_success: "Command executed successfully.",
+        grp_services: "Active Services",
+        row_motion: "Camera Motion Detection",
+        set_grp_dash: "Dashboard & Security",
+        set_url_label: "Dashboard Server URL",
+        set_ssl_title: "Ignore SSL Errors",
+        set_ssl_desc: "Allow self-signed certificates on local network",
+        set_pin_title: "PIN Protection for Tablet Menu",
+        set_pin_desc: "Protect on-device settings menu with PIN",
+        set_grp_kiosk: "Display & Kiosk Mode",
+        set_lock_title: "Kiosk Lock Mode",
+        set_lock_desc: "Locks back button and app switching",
+        set_method_title: "Screen Off Method",
+        set_method_desc: "Behavior on inactivity timeout",
+        method_fake: "Black Screen",
+        method_system: "System",
+        method_admin: "Admin",
+        set_timeout_label: "Screen Timeout (minutes, 0 = Never)",
+        set_grp_motion: "Motion Detection",
+        set_motion_title: "Front Camera Detection",
+        set_motion_desc: "Wakes display on motion in front of tablet",
+        set_sens_label: "Sensitivity",
+        btn_save_settings: "Save Settings",
+        btn_refresh: "Refresh",
+        btn_copy: "Copy",
+        btn_clear: "Clear",
+        lvl_all: "All",
+        lvl_error: "Error",
+        lvl_warn: "Warning",
+        toast_settings_saved: "Settings saved!",
+        toast_cmd_success: "Command executed.",
         toast_cmd_error: "Error executing command.",
         toast_login_error: "Invalid API password or connection failed.",
-
-        // Diagnostics & Logs
-        card_logs_title: "Diagnostics & Logs",
-        card_logs_desc: "Fetch crash reports, system exit reasons, and app logs from the tablet.",
-        btn_load_logs: "🔄 Load Logs",
-        btn_copy_logs: "📋 Copy",
-        btn_download_logs: "⬇️ Download (.txt)",
-        btn_clear_logs: "🗑️ Clear",
-        logs_placeholder: "Click \"Load Logs\" to fetch the diagnostic report from the tablet.",
-        toast_logs_copied: "Diagnostic report copied to clipboard!",
+        toast_logs_copied: "Diagnostic report copied!",
         toast_logs_cleared: "Logs cleared on tablet."
     }
 };
 
-function applyLanguage(lang) {
-    currentLang = lang;
-    localStorage.setItem("kiosk_web_lang", lang);
-    const dict = translations[lang] || translations.de;
-
-    document.querySelectorAll("[data-i18n]").forEach(el => {
-        const key = el.getAttribute("data-i18n");
-        if (dict[key]) el.textContent = dict[key];
-    });
-
-    const loginLangBtn = document.getElementById("login-lang-btn");
-    if (loginLangBtn) loginLangBtn.textContent = lang === "de" ? "🇬🇧 English" : "🇩🇪 Deutsch";
-
-    const dashLangBtn = document.getElementById("dash-lang-btn");
-    if (dashLangBtn) dashLangBtn.textContent = lang === "de" ? "🇬🇧 EN" : "🇩🇪 DE";
-}
-
-function toggleLanguage() {
-    applyLanguage(currentLang === "de" ? "en" : "de");
-}
-
-// DOM Elements
+// Elements
 const loginScreen = document.getElementById("login-screen");
 const dashboardPanel = document.getElementById("dashboard-panel");
+const mobileNav = document.getElementById("mobile-nav");
 const passwordInput = document.getElementById("api-password");
 const loginBtn = document.getElementById("login-btn");
 const loginError = document.getElementById("login-error");
 const logoutBtn = document.getElementById("logout-btn");
 const loginLangBtn = document.getElementById("login-lang-btn");
-const dashLangBtn = document.getElementById("dash-lang-btn");
-
-// Status Elements
-const statScreen = document.getElementById("stat-screen");
-const statBattery = document.getElementById("stat-battery");
-const batteryLevelBar = document.getElementById("battery-level-bar");
-const statRam = document.getElementById("stat-ram");
-const statModel = document.getElementById("stat-model");
-const headerModel = document.getElementById("header-model");
-const chargingIcon = document.getElementById("charging-icon");
-
-// Controls Elements
-const screenOnBtn = document.getElementById("screen-on-btn");
-const screenOffBtn = document.getElementById("screen-off-btn");
-const volumeSlider = document.getElementById("volume-slider");
-const volumeVal = document.getElementById("volume-val");
-const volumeMuteBtn = document.getElementById("volume-mute-btn");
-const vol25Btn = document.getElementById("vol-25-btn");
-const vol50Btn = document.getElementById("vol-50-btn");
-const vol100Btn = document.getElementById("vol-100-btn");
-const reloadWebviewBtn = document.getElementById("reload-webview-btn");
+const langToggleBtn = document.getElementById("lang-toggle-btn");
+const loginThemeBtn = document.getElementById("login-theme-btn");
+const themeToggleBtn = document.getElementById("theme-toggle-btn");
 const toast = document.getElementById("toast");
 
-// Settings Elements
+// Telemetry Elements
+const connBadge = document.getElementById("conn-badge");
+const connText = document.getElementById("conn-text");
+const latencyVal = document.getElementById("latency-val");
+const topbarDeviceInfo = document.getElementById("topbar-device-info");
+const sidebarModel = document.getElementById("sidebar-model");
+const sbVersion = document.getElementById("sb-version");
+const sbAndroid = document.getElementById("sb-android");
+const hdrModelBadge = document.getElementById("hdr-model-badge");
+
+const statScreenPill = document.getElementById("stat-screen-pill");
+const statScreen = document.getElementById("stat-screen");
+const statScreenMethod = document.getElementById("stat-screen-method");
+const statBattery = document.getElementById("stat-battery");
+const batteryBar = document.getElementById("battery-bar");
+const chargingBadge = document.getElementById("charging-badge");
+const statRam = document.getElementById("stat-ram");
+const statRamPct = document.getElementById("stat-ram-pct");
+const ramBar = document.getElementById("ram-bar");
+const statVersion = document.getElementById("stat-version");
+const statLatencyKpi = document.getElementById("stat-latency-kpi");
+const statMdns = document.getElementById("stat-mdns");
+
+const tblUrl = document.getElementById("tbl-url");
+const tblKiosk = document.getElementById("tbl-kiosk");
+const tblMotion = document.getElementById("tbl-motion");
+
+// Controls
+const screenOnBtn = document.getElementById("screen-on-btn");
+const screenOffBtn = document.getElementById("screen-off-btn");
+const reloadWebviewBtn = document.getElementById("reload-webview-btn");
+const volumeSlider = document.getElementById("volume-slider");
+const volumeVal = document.getElementById("volume-val");
+
+// Settings
 const kioskUrlInput = document.getElementById("kiosk-url-input");
 const kioskSslCheckbox = document.getElementById("kiosk-ssl-checkbox");
 const kioskPinCheckbox = document.getElementById("kiosk-pin-checkbox");
+const kioskLockCheckbox = document.getElementById("kiosk-lock-checkbox");
+const kioskTimeoutInput = document.getElementById("kiosk-timeout-input");
+const kioskMotionCheckbox = document.getElementById("kiosk-motion-checkbox");
+const kioskSensSlider = document.getElementById("kiosk-sens-slider");
+const kioskSensVal = document.getElementById("kiosk-sens-val");
 const saveSettingsBtn = document.getElementById("save-settings-btn");
 
-// Logs Elements
+// Logs
+const logsAutoRefresh = document.getElementById("logs-autorefresh");
 const loadLogsBtn = document.getElementById("load-logs-btn");
 const copyLogsBtn = document.getElementById("copy-logs-btn");
 const downloadLogsBtn = document.getElementById("download-logs-btn");
 const clearLogsBtn = document.getElementById("clear-logs-btn");
+const logsSearch = document.getElementById("logs-search");
 const logsViewer = document.getElementById("logs-viewer");
-let latestFullReport = "";
 
-// Initialize
+function applyTheme(theme) {
+    currentTheme = theme;
+    localStorage.setItem("kiosk_web_theme", theme);
+    const isLight = theme === "light";
+    document.body.classList.toggle("light-mode", isLight);
+    const label = isLight ? "🌙 Dark" : "☀️ Light";
+    if (themeToggleBtn) themeToggleBtn.textContent = label;
+    if (loginThemeBtn) loginThemeBtn.textContent = label;
+}
+
+function applyLanguage(lang) {
+    currentLang = lang;
+    localStorage.setItem("kiosk_web_lang", lang);
+    const dict = translations[lang] || translations.de;
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+    });
+    const nextLangLabel = lang === "de" ? "EN" : "DE";
+    if (loginLangBtn) loginLangBtn.textContent = nextLangLabel;
+    if (langToggleBtn) langToggleBtn.textContent = nextLangLabel;
+}
+
+function switchView(viewName) {
+    ["overview", "settings", "logs"].forEach(v => {
+        const sec = document.getElementById("view-" + v);
+        if (sec) sec.classList.toggle("hidden", v !== viewName);
+    });
+    document.querySelectorAll(".nav-btn, .mnav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-nav") === viewName);
+    });
+    if (viewName === "logs" && !latestFullReport) {
+        loadLogs();
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+    applyTheme(currentTheme);
     applyLanguage(currentLang);
 
-    if (loginLangBtn) loginLangBtn.addEventListener("click", toggleLanguage);
-    if (dashLangBtn) dashLangBtn.addEventListener("click", toggleLanguage);
+    if (loginLangBtn) loginLangBtn.addEventListener("click", () => applyLanguage(currentLang === "de" ? "en" : "de"));
+    if (langToggleBtn) langToggleBtn.addEventListener("click", () => applyLanguage(currentLang === "de" ? "en" : "de"));
+    if (loginThemeBtn) loginThemeBtn.addEventListener("click", () => applyTheme(currentTheme === "dark" ? "light" : "dark"));
+    if (themeToggleBtn) themeToggleBtn.addEventListener("click", () => applyTheme(currentTheme === "dark" ? "light" : "dark"));
+
+    document.querySelectorAll("[data-nav]").forEach(btn => {
+        btn.addEventListener("click", () => switchView(btn.getAttribute("data-nav")));
+    });
 
     const savedPassword = localStorage.getItem("kiosk_api_password");
     if (savedPassword) {
@@ -199,157 +266,117 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
-// Event Listeners
 loginBtn.addEventListener("click", performLogin);
-passwordInput.addEventListener("keypress", (e) => {
-    if (e.key === "Enter") performLogin();
-});
+passwordInput.addEventListener("keypress", e => { if (e.key === "Enter") performLogin(); });
 logoutBtn.addEventListener("click", performLogout);
 
 screenOnBtn.addEventListener("click", () => sendCommand("/api/screen/on"));
 screenOffBtn.addEventListener("click", () => sendCommand("/api/screen/off"));
-
-volumeSlider.addEventListener("input", (e) => {
-    volumeVal.textContent = e.target.value + "%";
-});
-volumeSlider.addEventListener("change", (e) => {
-    sendCommand("/api/volume", { volume: parseInt(e.target.value) });
-});
-
-volumeMuteBtn.addEventListener("click", () => {
-    volumeSlider.value = 0;
-    volumeVal.textContent = "0%";
-    sendCommand("/api/volume", { volume: 0 });
-});
-
-if (vol25Btn) {
-    vol25Btn.addEventListener("click", () => {
-        volumeSlider.value = 25;
-        volumeVal.textContent = "25%";
-        sendCommand("/api/volume", { volume: 25 });
-    });
-}
-
-if (vol50Btn) {
-    vol50Btn.addEventListener("click", () => {
-        volumeSlider.value = 50;
-        volumeVal.textContent = "50%";
-        sendCommand("/api/volume", { volume: 50 });
-    });
-}
-
-if (vol100Btn) {
-    vol100Btn.addEventListener("click", () => {
-        volumeSlider.value = 100;
-        volumeVal.textContent = "100%";
-        sendCommand("/api/volume", { volume: 100 });
-    });
-}
-
 reloadWebviewBtn.addEventListener("click", () => sendCommand("/api/webview/reload"));
 
-if (loadLogsBtn) {
-    loadLogsBtn.addEventListener("click", loadLogs);
-}
-
-if (copyLogsBtn) {
-    copyLogsBtn.addEventListener("click", async () => {
-        const text = latestFullReport || (logsViewer ? logsViewer.textContent : "");
-        if (!text) return;
-        const dict = translations[currentLang] || translations.de;
-        try {
-            await navigator.clipboard.writeText(text);
-            showToast(dict.toast_logs_copied, "success");
-        } catch (e) {
-            showToast(dict.toast_cmd_error, "error");
-        }
+volumeSlider.addEventListener("input", e => { volumeVal.textContent = e.target.value + " %"; });
+volumeSlider.addEventListener("change", e => sendCommand("/api/volume", { volume: parseInt(e.target.value, 10) }));
+document.querySelectorAll(".vol-quick").forEach(btn => {
+    btn.addEventListener("click", () => {
+        const v = parseInt(btn.getAttribute("data-vol"), 10);
+        volumeSlider.value = v;
+        volumeVal.textContent = v + " %";
+        sendCommand("/api/volume", { volume: v });
     });
-}
+});
 
-if (downloadLogsBtn) {
-    downloadLogsBtn.addEventListener("click", () => {
-        const text = latestFullReport || (logsViewer ? logsViewer.textContent : "");
-        if (!text) return;
-        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "neo-kiosk-logs.txt";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+document.querySelectorAll(".method-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        selectedMethod = btn.getAttribute("data-method");
+        document.querySelectorAll(".method-btn").forEach(b => b.classList.toggle("active", b === btn));
     });
-}
+});
 
-if (clearLogsBtn) {
-    clearLogsBtn.addEventListener("click", async () => {
-        const dict = translations[currentLang] || translations.de;
-        const success = await sendCommand("/api/logs/clear");
-        if (success) {
-            latestFullReport = "";
-            if (logsViewer) logsViewer.textContent = dict.toast_logs_cleared;
-            showToast(dict.toast_logs_cleared, "success");
-        }
-    });
-}
+kioskSensSlider.addEventListener("input", e => { kioskSensVal.textContent = e.target.value + "%"; });
 
-async function loadLogs() {
+saveSettingsBtn.addEventListener("click", async () => {
     const dict = translations[currentLang] || translations.de;
-    if (logsViewer) logsViewer.textContent = "...";
-    try {
-        const response = await fetch("/api/logs", {
-            headers: { "X-Kiosk-Password": apiPassword }
-        });
-        if (response.ok) {
-            const data = await response.json();
-            latestFullReport = data.fullReport || "";
-            if (logsViewer) logsViewer.textContent = latestFullReport || "Keine Logs vorhanden.";
-        } else {
-            if (logsViewer) logsViewer.textContent = dict.toast_cmd_error;
-        }
-    } catch (e) {
-        if (logsViewer) logsViewer.textContent = dict.toast_cmd_error;
+    const payload = {
+        dashboardUrl: kioskUrlInput.value.trim(),
+        ignoreSslErrors: kioskSslCheckbox.checked,
+        pinProtectionEnabled: kioskPinCheckbox.checked,
+        kioskEnabled: kioskLockCheckbox.checked,
+        screenOffMethod: selectedMethod,
+        screenTimeoutMinutes: parseInt(kioskTimeoutInput.value, 10) || 0,
+        motionDetectionEnabled: kioskMotionCheckbox.checked,
+        motionDetectionSensitivity: parseInt(kioskSensSlider.value, 10) || 50
+    };
+    const ok = await sendCommand("/api/settings", payload);
+    if (ok) {
+        showToast(dict.toast_settings_saved, "success");
+        fetchStatus();
     }
-}
+});
 
-saveSettingsBtn.addEventListener("click", () => {
-    const url = kioskUrlInput.value.trim();
-    const ignoreSsl = kioskSslCheckbox.checked;
-    const pinProtection = kioskPinCheckbox.checked;
+// Logs events
+document.querySelectorAll(".lvl-pill").forEach(pill => {
+    pill.addEventListener("click", () => {
+        activeLogLevel = pill.getAttribute("data-lvl");
+        document.querySelectorAll(".lvl-pill").forEach(p => p.classList.toggle("active", p === pill));
+        renderLogs();
+    });
+});
+logsSearch.addEventListener("input", renderLogs);
+loadLogsBtn.addEventListener("click", loadLogs);
+logsAutoRefresh.addEventListener("change", e => {
+    if (logsAutoTimer) { clearInterval(logsAutoTimer); logsAutoTimer = null; }
+    if (e.target.checked) {
+        loadLogs();
+        logsAutoTimer = setInterval(loadLogs, 5000);
+    }
+});
+copyLogsBtn.addEventListener("click", async () => {
+    if (!latestFullReport) return;
     const dict = translations[currentLang] || translations.de;
-    sendCommand("/api/settings", { dashboardUrl: url, ignoreSslErrors: ignoreSsl, pinProtectionEnabled: pinProtection })
-        .then(success => {
-            if (success) {
-                showToast(dict.toast_settings_saved, "success");
-            }
-        });
+    try {
+        await navigator.clipboard.writeText(latestFullReport);
+        showToast(dict.toast_logs_copied, "success");
+    } catch (e) {
+        showToast(dict.toast_cmd_error, "error");
+    }
+});
+downloadLogsBtn.addEventListener("click", () => {
+    if (!latestFullReport) return;
+    const blob = new Blob([latestFullReport], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "smarthome-kiosk-logs.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+});
+clearLogsBtn.addEventListener("click", async () => {
+    const dict = translations[currentLang] || translations.de;
+    const ok = await sendCommand("/api/logs/clear");
+    if (ok) {
+        latestFullReport = "";
+        parsedLogEntries = [];
+        renderLogs();
+        showToast(dict.toast_logs_cleared, "success");
+    }
 });
 
 // Auth & API
 async function performLogin() {
     const pwd = passwordInput.value.trim();
     const dict = translations[currentLang] || translations.de;
-    if (!pwd) {
-        loginError.textContent = dict.toast_login_error;
-        return;
-    }
-
+    if (!pwd) { loginError.textContent = dict.toast_login_error; return; }
     loginBtn.disabled = true;
-    loginBtn.textContent = "...";
     loginError.textContent = "";
-
     try {
-        const response = await fetch("/api/device/info", {
-            headers: { "X-Kiosk-Password": pwd }
-        });
-
-        if (response.ok) {
+        const res = await fetch("/api/device/info", { headers: { "X-Kiosk-Password": pwd } });
+        if (res.ok) {
             apiPassword = pwd;
             localStorage.setItem("kiosk_api_password", pwd);
-            showDashboard();
-            loadSettings();
-            startPolling();
+            const data = await res.json();
+            showDashboard(data);
         } else {
             loginError.textContent = dict.toast_login_error;
         }
@@ -357,20 +384,16 @@ async function performLogin() {
         loginError.textContent = dict.toast_login_error;
     } finally {
         loginBtn.disabled = false;
-        loginBtn.textContent = dict.login_btn;
     }
 }
 
 async function testConnection(pwd) {
     try {
-        const response = await fetch("/api/device/info", {
-            headers: { "X-Kiosk-Password": pwd }
-        });
-        if (response.ok) {
-            showDashboard();
-            loadSettings();
-            startPolling();
+        const res = await fetch("/api/device/info", { headers: { "X-Kiosk-Password": pwd } });
+        if (res.ok) {
+            showDashboard(await res.json());
         } else {
+            localStorage.removeItem("kiosk_api_password");
             showLogin();
         }
     } catch (e) {
@@ -378,159 +401,253 @@ async function testConnection(pwd) {
     }
 }
 
+function showLogin() {
+    stopPolling();
+    dashboardPanel.classList.add("hidden");
+    mobileNav.classList.add("hidden");
+    loginScreen.classList.remove("hidden");
+}
+
+function showDashboard(initialData) {
+    loginScreen.classList.add("hidden");
+    dashboardPanel.classList.remove("hidden");
+    mobileNav.classList.remove("hidden");
+    populateSettingsForm(initialData);
+    updateUI(initialData, 0);
+    startPolling();
+}
+
 function performLogout() {
+    stopPolling();
+    if (logsAutoTimer) { clearInterval(logsAutoTimer); logsAutoTimer = null; }
     apiPassword = "";
     localStorage.removeItem("kiosk_api_password");
-    stopPolling();
     passwordInput.value = "";
     showLogin();
 }
 
-function showLogin() {
-    loginScreen.classList.remove("hidden");
-    dashboardPanel.classList.add("hidden");
-    passwordInput.focus();
-}
-
-function showDashboard() {
-    loginScreen.classList.add("hidden");
-    dashboardPanel.classList.remove("hidden");
-}
-
-// API Commands
-async function sendCommand(endpoint, data = null) {
+async function sendCommand(endpoint, body = null) {
     const dict = translations[currentLang] || translations.de;
     try {
-        const options = {
+        const opts = {
             method: "POST",
-            headers: {
-                "X-Kiosk-Password": apiPassword,
-                "Content-Type": "application/json"
-            }
+            headers: { "X-Kiosk-Password": apiPassword, "Content-Type": "application/json" }
         };
-        if (data) {
-            options.body = JSON.stringify(data);
-        }
-
-        const response = await fetch(endpoint, options);
-        if (response.ok) {
-            showToast(dict.toast_cmd_success, "success");
-            fetchStatus();
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(endpoint, opts);
+        if (res.ok) {
+            if (!endpoint.includes("/settings") && !endpoint.includes("/logs")) {
+                showToast(dict.toast_cmd_success, "success");
+            }
+            setTimeout(fetchStatus, 300);
             return true;
-        } else if (response.status === 401) {
+        } else if (res.status === 401) {
             performLogout();
-            showToast(dict.toast_login_error, "error");
-            return false;
         } else {
             showToast(dict.toast_cmd_error, "error");
-            return false;
         }
     } catch (e) {
-        showToast(dict.toast_cmd_error + ": " + e.message, "error");
-        return false;
+        showToast(dict.toast_cmd_error, "error");
     }
-}
-
-async function loadSettings() {
-    try {
-        const response = await fetch("/api/device/info", {
-            headers: { "X-Kiosk-Password": apiPassword }
-        });
-        if (response.ok) {
-            const data = await response.json();
-            if (data.dashboardUrl) kioskUrlInput.value = data.dashboardUrl;
-            if (typeof data.ignoreSslErrors !== "undefined") kioskSslCheckbox.checked = data.ignoreSslErrors;
-            if (typeof data.pinProtectionEnabled !== "undefined") kioskPinCheckbox.checked = data.pinProtectionEnabled;
-        }
-    } catch (e) {
-        console.error("Failed to load settings", e);
-    }
+    return false;
 }
 
 async function fetchStatus() {
+    const t0 = performance.now();
     try {
-        const response = await fetch("/api/device/info", {
-            headers: { "X-Kiosk-Password": apiPassword }
-        });
-
-        if (response.ok) {
-            const data = await response.json();
-            updateUI(data);
-        } else if (response.status === 401) {
+        const res = await fetch("/api/device/info", { headers: { "X-Kiosk-Password": apiPassword } });
+        const ms = Math.round(performance.now() - t0);
+        if (res.ok) {
+            const data = await res.json();
+            updateUI(data, ms);
+        } else if (res.status === 401) {
             performLogout();
         }
     } catch (e) {
-        console.warn("Polling error:", e);
+        connBadge.className = "status-pill status-red";
+        connText.textContent = (translations[currentLang] || translations.de).status_offline;
     }
 }
 
-function updateUI(data) {
-    // Screen state
-    if (data.isScreenOn) {
-        statScreen.textContent = currentLang === "de" ? "AN" : "ON";
-        statScreen.className = "badge badge-success";
-    } else {
-        statScreen.textContent = currentLang === "de" ? "STANDBY" : "STANDBY";
-        statScreen.className = "badge badge-danger";
+function populateSettingsForm(data) {
+    if (!data) return;
+    if (typeof data.dashboardUrl !== "undefined") kioskUrlInput.value = data.dashboardUrl;
+    if (typeof data.ignoreSslErrors !== "undefined") kioskSslCheckbox.checked = !!data.ignoreSslErrors;
+    if (typeof data.pinProtectionEnabled !== "undefined") kioskPinCheckbox.checked = !!data.pinProtectionEnabled;
+    if (typeof data.kioskEnabled !== "undefined") kioskLockCheckbox.checked = !!data.kioskEnabled;
+    if (typeof data.screenTimeoutMinutes !== "undefined") kioskTimeoutInput.value = data.screenTimeoutMinutes;
+    if (data.screenOffMethod) {
+        selectedMethod = data.screenOffMethod;
+        document.querySelectorAll(".method-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-method") === selectedMethod));
     }
+    if (typeof data.motionDetectionEnabled !== "undefined") kioskMotionCheckbox.checked = !!data.motionDetectionEnabled;
+    if (typeof data.motionDetectionSensitivity !== "undefined") {
+        kioskSensSlider.value = data.motionDetectionSensitivity;
+        kioskSensVal.textContent = data.motionDetectionSensitivity + "%";
+    }
+}
+
+function updateUI(data, latencyMs) {
+    const isDe = currentLang === "de";
+    connBadge.className = "status-pill status-green";
+    connText.textContent = (translations[currentLang] || translations.de).status_connected;
+    if (latencyMs > 0) {
+        latencyVal.textContent = latencyMs + " ms";
+        statLatencyKpi.textContent = latencyMs + " ms";
+    }
+
+    if (data.model) {
+        sidebarModel.textContent = data.model;
+        hdrModelBadge.textContent = data.model;
+    }
+    if (data.appVersion) {
+        sbVersion.textContent = "v" + data.appVersion;
+        statVersion.textContent = "v" + data.appVersion;
+    }
+    if (data.androidVersion) {
+        sbAndroid.textContent = data.androidVersion + (data.androidApi ? " (API " + data.androidApi + ")" : "");
+        topbarDeviceInfo.textContent = `${data.model || "Tablet"} · Android ${data.androidVersion} · v${data.appVersion || "?"}`;
+    }
+
+    // Screen
+    const screenOn = typeof data.isScreenOn !== "undefined" ? data.isScreenOn : !data.screenOff;
+    if (screenOn) {
+        statScreenPill.textContent = isDe ? "Aktiv" : "Active";
+        statScreenPill.className = "mini-pill pill-green";
+        statScreen.textContent = isDe ? "Eingeschaltet" : "Screen On";
+    } else {
+        statScreenPill.textContent = "Standby";
+        statScreenPill.className = "mini-pill pill-orange";
+        statScreen.textContent = isDe ? "Ausgeschaltet" : "Standby";
+    }
+    const methodMap = { fake: isDe ? "Schwarzbild" : "Black Screen", system: "System", admin: "Admin" };
+    statScreenMethod.textContent = methodMap[data.screenOffMethod] || data.screenOffMethod || "Fake";
 
     // Battery
-    if (typeof data.batteryLevel !== "undefined") {
-        statBattery.textContent = data.batteryLevel + "%";
-        batteryLevelBar.style.width = data.batteryLevel + "%";
-        if (data.batteryLevel <= 20) {
-            batteryLevelBar.style.background = "var(--danger)";
-        } else if (data.batteryLevel <= 50) {
-            batteryLevelBar.style.background = "var(--warning)";
-        } else {
-            batteryLevelBar.style.background = "var(--success)";
-        }
+    if (typeof data.batteryLevel !== "undefined" && data.batteryLevel >= 0) {
+        statBattery.textContent = data.batteryLevel + " %";
+        batteryBar.style.width = data.batteryLevel + "%";
+        batteryBar.className = "progress-fill " + (data.batteryLevel <= 20 ? "fill-red" : data.batteryLevel <= 45 ? "fill-orange" : "fill-green");
     }
-
-    if (data.isCharging) {
-        chargingIcon.classList.remove("hidden");
-    } else {
-        chargingIcon.classList.add("hidden");
-    }
+    chargingBadge.classList.toggle("hidden", !data.isCharging);
 
     // RAM
     if (typeof data.freeMemoryMb !== "undefined") {
-        statRam.textContent = data.freeMemoryMb + " MB";
-    }
-
-    // Device Model
-    if (data.model) {
-        statModel.textContent = data.model;
-        if (headerModel) headerModel.textContent = data.model;
-    }
-
-    // Volume Slider
-    if (typeof data.volumePercent !== "undefined") {
-        if (document.activeElement !== volumeSlider) {
-            volumeSlider.value = data.volumePercent;
-            volumeVal.textContent = data.volumePercent + "%";
+        const freeMb = data.freeMemoryMb;
+        const totalMb = data.totalMemoryMb || 0;
+        if (totalMb > 0) {
+            const usedPct = Math.round(((totalMb - freeMb) / totalMb) * 100);
+            statRam.textContent = freeMb + " / " + totalMb + " MB";
+            statRamPct.textContent = usedPct + "% " + (isDe ? "belegt" : "used");
+            ramBar.style.width = usedPct + "%";
+        } else {
+            statRam.textContent = freeMb + " MB";
         }
+    }
+
+    // Volume
+    if (typeof data.volumePercent !== "undefined" && document.activeElement !== volumeSlider) {
+        volumeSlider.value = data.volumePercent;
+        volumeVal.textContent = data.volumePercent + " %";
+    }
+
+    statMdns.textContent = data.mdnsEnabled ? "mDNS: smarthome-kiosk.local" : "mDNS: off";
+
+    // Services summary
+    tblUrl.textContent = data.dashboardUrl || "—";
+    tblKiosk.textContent = (data.kioskEnabled ? (isDe ? "Aktiv" : "Active") : (isDe ? "Aus" : "Off")) +
+        " · PIN " + (data.pinProtectionEnabled ? (isDe ? "ein" : "on") : (isDe ? "aus" : "off"));
+    tblMotion.textContent = (data.motionDetectionEnabled ? (isDe ? "Aktiv" : "Active") : (isDe ? "Aus" : "Off")) +
+        ` · ${data.motionDetectionSensitivity || 50}% · Timeout ${data.screenTimeoutMinutes || 0}m`;
+}
+
+async function loadLogs() {
+    const dict = translations[currentLang] || translations.de;
+    try {
+        const res = await fetch("/api/logs", { headers: { "X-Kiosk-Password": apiPassword } });
+        if (res.ok) {
+            const data = await res.json();
+            latestFullReport = data.fullReport || "";
+            parseLogEntries(data);
+            renderLogs();
+        } else if (res.status === 401) {
+            performLogout();
+        } else {
+            logsViewer.textContent = dict.toast_cmd_error;
+        }
+    } catch (e) {
+        logsViewer.textContent = dict.toast_cmd_error;
     }
 }
 
+function parseLogEntries(data) {
+    const entries = [];
+    const rawExits = (data.exitReasons || "").split(/\n+/);
+    rawExits.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        const m = trimmed.match(/^\[([^\]]+)\]\s*(.*)$/);
+        entries.push({
+            lvl: "EXIT",
+            ts: m ? m[1] : "",
+            tag: "SystemExit",
+            msg: m ? m[2] : trimmed
+        });
+    });
+
+    const rawApp = (data.appLogs || "").split(/\r?\n/);
+    rawApp.forEach(line => {
+        if (!line.trim()) return;
+        const m = line.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3})\s+\[([IWE])\/([^\]]+)\]\s*(.*)$/);
+        if (m) {
+            const lvl = m[2] === "E" ? "ERROR" : m[2] === "W" ? "WARN" : "INFO";
+            entries.push({ lvl, ts: m[1], tag: m[3], msg: m[4] });
+        } else {
+            entries.push({ lvl: "INFO", ts: "", tag: "Trace", msg: line });
+        }
+    });
+    parsedLogEntries = entries;
+}
+
+function renderLogs() {
+    const q = (logsSearch.value || "").trim().toLowerCase();
+    const filtered = parsedLogEntries.filter(item => {
+        if (activeLogLevel !== "ALL" && item.lvl !== activeLogLevel) return false;
+        if (q && !(item.tag + " " + item.msg + " " + item.ts).toLowerCase().includes(q)) return false;
+        return true;
+    });
+    if (filtered.length === 0) {
+        logsViewer.innerHTML = `<div style="color:#64748B;padding:16px;text-align:center;">Keine passenden Log-Einträge.</div>`;
+        return;
+    }
+    logsViewer.innerHTML = filtered.map(item => `
+        <div class="log-line">
+            ${item.ts ? `<span class="log-ts">${escapeHtml(item.ts)}</span>` : ""}
+            <span class="log-lvl lvl-${item.lvl}">${item.lvl}</span>
+            <span class="log-tag">[${escapeHtml(item.tag)}]</span>
+            <span class="log-msg">${escapeHtml(item.msg)}</span>
+        </div>
+    `).join("");
+}
+
+function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function startPolling() {
+    stopPolling();
     fetchStatus();
     pollingTimer = setInterval(fetchStatus, 3000);
 }
 
 function stopPolling() {
-    if (pollingTimer) {
-        clearInterval(pollingTimer);
-        pollingTimer = null;
-    }
+    if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
 }
 
 function showToast(msg, type = "info") {
     toast.textContent = msg;
     toast.className = "toast " + type;
     toast.classList.remove("hidden");
-
-    setTimeout(() => {
-        toast.classList.add("hidden");
-    }, 3000);
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
 }

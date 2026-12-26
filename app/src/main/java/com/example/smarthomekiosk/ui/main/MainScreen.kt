@@ -210,7 +210,7 @@ fun MainScreenContent(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Neo Kiosk",
+                    text = "Smarthome Kiosk",
                     color = Color.White,
                     fontSize = 24.sp
                 )
@@ -1392,7 +1392,7 @@ fun LogsDialog(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             val full = KioskLogger.buildFullDiagnosticReport(context)
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Neo Kiosk Logs", full))
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Smarthome Kiosk Logs", full))
                             Toast.makeText(context, Strings.logsCopiedToast(effectiveLang), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.weight(1f)

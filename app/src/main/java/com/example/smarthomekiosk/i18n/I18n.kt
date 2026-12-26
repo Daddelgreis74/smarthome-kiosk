@@ -25,7 +25,7 @@ object Strings {
     }
 
     // Common
-    fun appTitle(lang: String) = "Neo Kiosk"
+    fun appTitle(lang: String) = "Smarthome Kiosk"
     fun cancel(lang: String) = if (lang == "de") "Abbrechen" else "Cancel"
     fun save(lang: String) = if (lang == "de") "Speichern" else "Save"
     fun saveAndClose(lang: String) = if (lang == "de") "Speichern & Schließen" else "Save & Close"
@@ -40,7 +40,7 @@ object Strings {
     fun wizardTitle(lang: String) = if (lang == "de") "Einrichtungs-Assistent" else "Setup Wizard"
     
     // Step 1: Welcome & Language & Permissions
-    fun step1Title(lang: String) = if (lang == "de") "Willkommen bei Neo Kiosk" else "Welcome to Neo Kiosk"
+    fun step1Title(lang: String) = if (lang == "de") "Willkommen bei Smarthome Kiosk" else "Welcome to Smarthome Kiosk"
     fun step1Desc(lang: String) = if (lang == "de") 
         "Dieser Assistent richtet dein Tablet optimal als Smart Home Kiosk-Terminal ein. Alle Designs und Steuerelemente sind auf das futuristische Neo Aurora Design abgestimmt."
         else "This wizard sets up your tablet as a Smart Home kiosk terminal. All controls and designs are styled in the futuristic Neo Aurora theme."
@@ -176,7 +176,7 @@ object Strings {
 
     // Updates
     fun updateAvailableTitle(lang: String, ver: String) = if (lang == "de") "Update verfügbar (v$ver)" else "Update Available (v$ver)"
-    fun updateAvailableDesc(lang: String) = if (lang == "de") "Eine neue Version von Neo Kiosk steht bereit." else "A new version of Neo Kiosk is available."
+    fun updateAvailableDesc(lang: String) = if (lang == "de") "Eine neue Version von Smarthome Kiosk steht bereit." else "A new version of Smarthome Kiosk is available."
     fun updateChangelog(lang: String) = if (lang == "de") "Changelog / Neuerungen:" else "Changelog / What's New:"
     fun updateInstallBtn(lang: String) = if (lang == "de") "Herunterladen & Installieren" else "Download & Install"
     fun updateDownloading(lang: String, percent: Int) = if (lang == "de") "Update wird heruntergeladen... $percent%" else "Downloading update... $percent%"

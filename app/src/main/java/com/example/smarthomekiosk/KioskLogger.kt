@@ -238,7 +238,7 @@ object KioskLogger {
 
         val generatedAt = synchronized(dateFormat) { dateFormat.format(Date()) }
         return buildString {
-            appendLine("=== NEO KIOSK DIAGNOSE-BERICHT ===")
+            appendLine("=== SMARTHOME KIOSK DIAGNOSE-BERICHT ===")
             appendLine("Erstellt: $generatedAt")
             appendLine("App-Version: $versionName")
             appendLine("Gerät: ${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")

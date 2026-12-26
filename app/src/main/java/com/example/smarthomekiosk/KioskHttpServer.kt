@@ -28,7 +28,7 @@ class KioskHttpServer(
         fun onSetVolume(volume: Int)
         fun getDeviceInfoJson(): String
         fun onReloadWebView()
-        fun onUpdateSettings(dashboardUrl: String?, ignoreSslErrors: Boolean?, pinProtectionEnabled: Boolean?)
+        fun onUpdateSettings(updates: JSONObject)
         fun getLogsJson(): String
         fun onClearLogs()
     }
@@ -240,27 +240,23 @@ class KioskHttpServer(
                     sendResponse(output, 200, "OK", "{\"success\":true}")
                 }
                 path == "/api/settings" && method == "POST" -> {
-                    val url = try {
-                        val json = JSONObject(body.toString())
-                        if (json.has("dashboardUrl")) json.getString("dashboardUrl") else null
+                    val json = try {
+                        if (body.isNotEmpty()) JSONObject(body.toString()) else JSONObject()
                     } catch (e: Exception) {
-                        queryParams["dashboardUrl"]
+                        JSONObject()
                     }
-                    val ignoreSsl = try {
-                        val json = JSONObject(body.toString())
-                        if (json.has("ignoreSslErrors")) json.getBoolean("ignoreSslErrors") else null
-                    } catch (e: Exception) {
-                        queryParams["ignoreSslErrors"]?.toBooleanStrictOrNull()
+                    if (!json.has("dashboardUrl") && queryParams.containsKey("dashboardUrl")) {
+                        json.put("dashboardUrl", queryParams["dashboardUrl"])
                     }
-                    val pinProtection = try {
-                        val json = JSONObject(body.toString())
-                        if (json.has("pinProtectionEnabled")) json.getBoolean("pinProtectionEnabled") else null
-                    } catch (e: Exception) {
-                        queryParams["pinProtectionEnabled"]?.toBooleanStrictOrNull()
+                    if (!json.has("ignoreSslErrors")) {
+                        queryParams["ignoreSslErrors"]?.toBooleanStrictOrNull()?.let { json.put("ignoreSslErrors", it) }
+                    }
+                    if (!json.has("pinProtectionEnabled")) {
+                        queryParams["pinProtectionEnabled"]?.toBooleanStrictOrNull()?.let { json.put("pinProtectionEnabled", it) }
                     }
 
-                    if (url != null || ignoreSsl != null || pinProtection != null) {
-                        listener.onUpdateSettings(url, ignoreSsl, pinProtection)
+                    if (json.length() > 0) {
+                        listener.onUpdateSettings(json)
                         sendResponse(output, 200, "OK", "{\"success\":true}")
                     } else {
                         sendResponse(output, 400, "Bad Request", "{\"error\":\"No settings parameters provided\"}")

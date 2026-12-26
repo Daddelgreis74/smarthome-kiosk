@@ -40,7 +40,7 @@ class CrashActivity : ComponentActivity() {
                             .padding(24.dp)
                     ) {
                         Text(
-                            text = "⚠️ Neo Kiosk Absturz-Bericht",
+                            text = "⚠️ Smarthome Kiosk Absturz-Bericht",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFEF4444)

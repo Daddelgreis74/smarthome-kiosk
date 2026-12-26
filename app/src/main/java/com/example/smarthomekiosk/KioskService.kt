@@ -325,6 +325,13 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         activityManager.getMemoryInfo(mi)
         val freeMemoryBytes = mi.availMem
+        val totalMemoryBytes = mi.totalMem
+
+        // Volume status
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val volumePercent = if (maxVol > 0) ((curVol * 100.0) / maxVol).toInt().coerceIn(0, 100) else 0
 
         val appVersionName = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -340,14 +347,24 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         val json = JSONObject().apply {
             put("batteryLevel", batteryPct)
             put("isCharging", isCharging)
+            put("isScreenOn", !isScreenOffState)
             put("screenOff", isScreenOffState)
+            put("volumePercent", volumePercent)
             put("freeMemoryMb", freeMemoryBytes / (1024 * 1024))
+            put("totalMemoryMb", totalMemoryBytes / (1024 * 1024))
             put("appVersion", appVersionName)
             put("androidVersion", Build.VERSION.RELEASE)
+            put("androidApi", Build.VERSION.SDK_INT)
             put("model", Build.MODEL)
             put("dashboardUrl", settings.dashboardUrl)
             put("ignoreSslErrors", settings.ignoreSslErrors)
             put("pinProtectionEnabled", settings.pinProtectionEnabled)
+            put("kioskEnabled", settings.kioskEnabled)
+            put("screenTimeoutMinutes", settings.screenTimeoutMinutes)
+            put("screenOffMethod", settings.screenOffMethod)
+            put("motionDetectionEnabled", settings.motionDetectionEnabled)
+            put("motionDetectionSensitivity", settings.motionDetectionSensitivity)
+            put("mdnsEnabled", settings.mdnsEnabled)
         }
         return json.toString()
     }
@@ -358,19 +375,64 @@ class KioskService : Service(), KioskHttpServer.KioskCommandListener {
         sendBroadcast(reloadIntent)
     }
 
-    override fun onUpdateSettings(dashboardUrl: String?, ignoreSslErrors: Boolean?, pinProtectionEnabled: Boolean?) {
-        Log.i("KioskService", "Updating settings remotely: url=$dashboardUrl, ignoreSsl=$ignoreSslErrors, pinProtection=$pinProtectionEnabled")
-        if (dashboardUrl != null) {
-            settings.dashboardUrl = dashboardUrl
+    override fun onUpdateSettings(updates: JSONObject) {
+        KioskLogger.i("KioskService", "Updating settings remotely: $updates")
+        var reloadNeeded = false
+        var motionRestartNeeded = false
+        var idleResetNeeded = false
+
+        if (updates.has("dashboardUrl")) {
+            val newUrl = updates.optString("dashboardUrl", settings.dashboardUrl)
+            if (newUrl != settings.dashboardUrl) reloadNeeded = true
+            settings.dashboardUrl = newUrl
         }
-        if (ignoreSslErrors != null) {
-            settings.ignoreSslErrors = ignoreSslErrors
+        if (updates.has("ignoreSslErrors")) {
+            val newSsl = updates.optBoolean("ignoreSslErrors", settings.ignoreSslErrors)
+            if (newSsl != settings.ignoreSslErrors) reloadNeeded = true
+            settings.ignoreSslErrors = newSsl
         }
-        if (pinProtectionEnabled != null) {
-            settings.pinProtectionEnabled = pinProtectionEnabled
+        if (updates.has("pinProtectionEnabled")) {
+            settings.pinProtectionEnabled = updates.optBoolean("pinProtectionEnabled", settings.pinProtectionEnabled)
         }
-        val reloadIntent = Intent(ACTION_RELOAD_WEBVIEW).apply { setPackage(packageName) }
-        sendBroadcast(reloadIntent)
+        if (updates.has("kioskEnabled")) {
+            settings.kioskEnabled = updates.optBoolean("kioskEnabled", settings.kioskEnabled)
+        }
+        if (updates.has("screenTimeoutMinutes")) {
+            val newTimeout = updates.optInt("screenTimeoutMinutes", settings.screenTimeoutMinutes).coerceAtLeast(0)
+            if (newTimeout != settings.screenTimeoutMinutes) idleResetNeeded = true
+            settings.screenTimeoutMinutes = newTimeout
+        }
+        if (updates.has("screenOffMethod")) {
+            val m = updates.optString("screenOffMethod", settings.screenOffMethod)
+            if (m == "fake" || m == "system" || m == "admin") {
+                if (m != settings.screenOffMethod) idleResetNeeded = true
+                settings.screenOffMethod = m
+            }
+        }
+        if (updates.has("motionDetectionEnabled")) {
+            val enabled = updates.optBoolean("motionDetectionEnabled", settings.motionDetectionEnabled)
+            if (enabled != settings.motionDetectionEnabled) motionRestartNeeded = true
+            settings.motionDetectionEnabled = enabled
+        }
+        if (updates.has("motionDetectionSensitivity")) {
+            val sens = updates.optInt("motionDetectionSensitivity", settings.motionDetectionSensitivity).coerceIn(10, 95)
+            if (sens != settings.motionDetectionSensitivity) motionRestartNeeded = true
+            settings.motionDetectionSensitivity = sens
+        }
+
+        if (motionRestartNeeded) {
+            handler.post {
+                stopMotionDetection()
+                startMotionDetection()
+            }
+        }
+        if (idleResetNeeded) {
+            handler.post { resetIdleTimer() }
+        }
+        if (reloadNeeded) {
+            val reloadIntent = Intent(ACTION_RELOAD_WEBVIEW).apply { setPackage(packageName) }
+            sendBroadcast(reloadIntent)
+        }
     }
 
     override fun getLogsJson(): String {
