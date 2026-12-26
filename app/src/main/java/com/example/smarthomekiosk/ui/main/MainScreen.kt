@@ -45,6 +45,7 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -60,7 +61,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -882,6 +885,13 @@ private fun AppleSegmentedControl(
     }
 }
 
+private data class SidebarItem(
+    val id: Int,
+    val title: String,
+    val icon: ImageVector,
+    val badgeColor: Color
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsDialog(
@@ -897,6 +907,10 @@ fun SettingsDialog(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
+
+    var selectedSection by remember { mutableIntStateOf(0) }
+    var logTab by remember { mutableIntStateOf(0) }
+    var logRefreshTick by remember { mutableIntStateOf(0) }
 
     // Temporary settings state
     var appLanguage by remember { mutableStateOf(settings.appLanguage) }
@@ -926,6 +940,33 @@ fun SettingsDialog(
         mutableStateOf(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) AndroidSettings.canDrawOverlays(context) else true)
     }
 
+    val sidebarItems = listOf(
+        SidebarItem(0, if (effectiveLang == "de") "Allgemein" else "General", Icons.Default.Settings, AppleBlue),
+        SidebarItem(1, if (effectiveLang == "de") "Dashboard & PIN" else "Dashboard & PIN", Icons.Default.Public, Color(0xFF5E5CE6)),
+        SidebarItem(2, if (effectiveLang == "de") "Display & Kiosk" else "Display & Kiosk", Icons.Default.DesktopWindows, AppleGreen),
+        SidebarItem(3, if (effectiveLang == "de") "Bewegung" else "Motion", Icons.Default.Videocam, Color(0xFFBF5AF2)),
+        SidebarItem(4, if (effectiveLang == "de") "Netzwerk & API" else "Network & API", Icons.Default.Wifi, Color(0xFF8E8E93)),
+        SidebarItem(5, if (effectiveLang == "de") "Konsole & Logs" else "Console & Logs", Icons.Default.Terminal, AppleOrange)
+    )
+
+    val saveAndCloseAction = {
+        settings.appLanguage = appLanguage
+        settings.dashboardUrl = url
+        settings.settingsPassword = password
+        settings.pinProtectionEnabled = pinProtectionEnabled
+        settings.kioskEnabled = kioskEnabled
+        settings.screenOffMethod = screenOffMethod
+        settings.screenTimeoutMinutes = timeoutMinutes.toIntOrNull() ?: 0
+        settings.motionDetectionEnabled = motionEnabled
+        settings.motionDetectionSensitivity = sensitivity.toInt()
+        settings.motionDetectionDebug = motionDebug
+        settings.httpPort = apiPort.toIntOrNull() ?: 8080
+        settings.httpPassword = apiPassword
+        settings.mdnsEnabled = mdnsEnabled
+        settings.ignoreSslErrors = ignoreSslErrors
+        onSave()
+    }
+
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = AppleBlue,
         unfocusedBorderColor = AppleHairline,
@@ -935,6 +976,455 @@ fun SettingsDialog(
         unfocusedLabelColor = AppleTextSecondary,
         cursorColor = AppleBlue
     )
+
+    @Composable
+    fun SectionDetailContent() {
+        when (selectedSection) {
+            0 -> {
+                // Allgemein
+                AppleSectionHeader(Strings.sectionGeneral(effectiveLang))
+                AppleGroupCard {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = Strings.appLanguageLabel(effectiveLang),
+                            fontSize = 13.sp,
+                            color = AppleTextSecondary,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        AppleSegmentedControl(
+                            options = listOf(
+                                AppLanguage.AUTO.code to "Auto",
+                                AppLanguage.DE.code to "Deutsch 🇩🇪",
+                                AppLanguage.EN.code to "English 🇬🇧"
+                            ),
+                            selected = appLanguage,
+                            onSelect = { appLanguage = it }
+                        )
+                    }
+                    AppleHairlineDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App-Update", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppleTextPrimary)
+                            Text("Version $currentVersion", fontSize = 12.sp, color = AppleTextSecondary)
+                        }
+                        Button(
+                            onClick = onCheckForUpdates,
+                            enabled = !isCheckingForUpdates,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White)
+                        ) {
+                            if (isCheckingForUpdates) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                            } else {
+                                Text(Strings.checkForUpdatesBtn(effectiveLang), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+
+                AppleSectionHeader(Strings.wizardTitle(effectiveLang))
+                AppleGroupCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onStartSetupWizard() }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(Strings.rerunWizardBtn(effectiveLang), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppleBlue)
+                        Text("›", fontSize = 18.sp, color = AppleTextSecondary)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Button(
+                    onClick = { (context as? Activity)?.finish() },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppleRed.copy(alpha = 0.16f),
+                        contentColor = AppleRed
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(Strings.closeApp(effectiveLang), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp))
+                }
+            }
+
+            1 -> {
+                // Dashboard & PIN
+                AppleSectionHeader(Strings.dashboardUrlLabel(effectiveLang))
+                AppleGroupCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = url,
+                            onValueChange = { url = it },
+                            label = { Text(Strings.dashboardUrlLabel(effectiveLang)) },
+                            placeholder = { Text("http://192.168.178.101:3000") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(Strings.reloadPageBtn(effectiveLang), fontSize = 15.sp, color = AppleTextPrimary)
+                            OutlinedButton(
+                                onClick = onReload,
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, AppleBlue),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = AppleBlue)
+                            ) {
+                                Text(Strings.reloadPageBtn(effectiveLang), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    AppleHairlineDivider()
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text(Strings.settingsPinLabel(effectiveLang)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    AppleHairlineDivider()
+                    AppleToggleRow(
+                        title = Strings.pinProtectionToggle(effectiveLang),
+                        subtitle = Strings.pinProtectionToggleDesc(effectiveLang),
+                        checked = pinProtectionEnabled,
+                        onCheckedChange = { pinProtectionEnabled = it }
+                    )
+                    AppleHairlineDivider()
+                    AppleToggleRow(
+                        title = Strings.ignoreSslToggle(effectiveLang),
+                        subtitle = Strings.ignoreSslToggleDesc(effectiveLang),
+                        checked = ignoreSslErrors,
+                        onCheckedChange = { ignoreSslErrors = it }
+                    )
+                }
+            }
+
+            2 -> {
+                // Display & Kiosk
+                AppleSectionHeader(Strings.sectionDisplayKiosk(effectiveLang))
+                AppleGroupCard {
+                    AppleToggleRow(
+                        title = Strings.lockTaskToggle(effectiveLang),
+                        subtitle = Strings.lockTaskDesc(effectiveLang),
+                        checked = kioskEnabled,
+                        onCheckedChange = { kioskEnabled = it }
+                    )
+                    AppleHairlineDivider()
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = timeoutMinutes,
+                            onValueChange = { timeoutMinutes = it },
+                            label = { Text(Strings.screenTimeoutLabel(effectiveLang)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = Strings.screenOffMethodLabel(effectiveLang),
+                            fontSize = 13.sp,
+                            color = AppleTextSecondary
+                        )
+                        val normalizedMethod = if (screenOffMethod == "native") "admin" else screenOffMethod
+                        AppleSegmentedControl(
+                            options = listOf(
+                                "fake" to "Schwarzbild",
+                                "system" to "System",
+                                "admin" to "Admin"
+                            ),
+                            selected = normalizedMethod,
+                            onSelect = { screenOffMethod = it }
+                        )
+                        val methodDesc = when (normalizedMethod) {
+                            "system" -> Strings.methodSystemDesc(effectiveLang)
+                            "admin" -> Strings.methodNativeDesc(effectiveLang)
+                            else -> Strings.methodFakeDesc(effectiveLang)
+                        }
+                        Text(text = methodDesc, fontSize = 12.sp, color = AppleTextSecondary)
+                    }
+                }
+
+                if ((screenOffMethod == "admin" || screenOffMethod == "native") && !isAdminActive) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF2C1618)),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, AppleRed.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(Strings.deviceAdminSection(effectiveLang), fontWeight = FontWeight.Bold, color = AppleRed)
+                            Text(Strings.deviceAdminDesc(effectiveLang), fontSize = 12.sp, color = AppleTextPrimary)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                color = AppleSurfaceDark,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(
+                                        text = Strings.restrictedSettingsTitle(effectiveLang),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = AppleOrange
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = Strings.restrictedSettingsDesc(effectiveLang),
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = AppleTextSecondary
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.fromParts("package", context.packageName, null)
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "Konnte App-Info nicht öffnen: " + e.localizedMessage, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(Strings.openAppInfoBtn(effectiveLang), fontSize = 11.sp, color = AppleTextPrimary)
+                                }
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                                                putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
+                                                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Erforderlich zum automatischen Ausschalten des Displays.")
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "Fehler beim Öffnen: " + e.localizedMessage, Toast.LENGTH_LONG).show()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AppleRed, contentColor = Color.White),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(Strings.activateAdminBtn(effectiveLang), fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            3 -> {
+                // Bewegungserkennung
+                AppleSectionHeader(Strings.sectionMotion(effectiveLang))
+                AppleGroupCard {
+                    AppleToggleRow(
+                        title = Strings.motionDetectionToggle(effectiveLang),
+                        checked = motionEnabled,
+                        onCheckedChange = { motionEnabled = it }
+                    )
+                    if (motionEnabled) {
+                        AppleHairlineDivider()
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(Strings.motionSensitivity(effectiveLang, sensitivity.toInt()), fontSize = 14.sp, color = AppleTextPrimary)
+                                Text("${sensitivity.toInt()}%", fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = AppleBlue)
+                            }
+                            Slider(
+                                value = sensitivity,
+                                onValueChange = { sensitivity = it },
+                                valueRange = 10f..95f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = AppleBlue,
+                                    inactiveTrackColor = AppleElevatedDark
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        AppleHairlineDivider()
+                        AppleToggleRow(
+                            title = Strings.motionDebugToggle(effectiveLang),
+                            subtitle = Strings.motionDebugDesc(effectiveLang),
+                            checked = motionDebug,
+                            onCheckedChange = { motionDebug = it }
+                        )
+                    }
+                }
+
+                if (motionEnabled && motionDebug && !hasOverlayPermission) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    AppleGroupCard {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(Strings.overlaySection(effectiveLang), fontWeight = FontWeight.Bold, color = AppleOrange)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                        val intent = Intent(
+                                            AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:${context.packageName}")
+                                        )
+                                        context.startActivity(intent)
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = AppleBlue)
+                            ) {
+                                Text(Strings.overlayGrantBtn(effectiveLang))
+                            }
+                        }
+                    }
+                }
+            }
+
+            4 -> {
+                // Netzwerk & API
+                AppleSectionHeader(Strings.sectionRestApi(effectiveLang))
+                AppleGroupCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = apiPort,
+                            onValueChange = { apiPort = it },
+                            label = { Text(Strings.httpPortLabel(effectiveLang)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = apiPassword,
+                            onValueChange = { apiPassword = it },
+                            label = { Text(Strings.apiPasswordLabel(effectiveLang)) },
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    AppleHairlineDivider()
+                    AppleToggleRow(
+                        title = Strings.mdnsToggle(effectiveLang),
+                        subtitle = Strings.mdnsDesc(effectiveLang),
+                        checked = mdnsEnabled,
+                        onCheckedChange = { mdnsEnabled = it }
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun EmbeddedLogsContent(modifier: Modifier = Modifier) {
+        val logContent = remember(logTab, logRefreshTick) {
+            when (logTab) {
+                0 -> KioskLogger.buildFullDiagnosticReport(context)
+                1 -> KioskLogger.getSystemExitReasons(context) + "\n\n--- LETZTER APP-ABSTURZ ---\n" + KioskLogger.getLatestCrash(context)
+                else -> KioskLogger.getAppLogs(context, 400)
+            }
+        }
+        Column(modifier = modifier) {
+            AppleSegmentedControl(
+                options = listOf(
+                    "0" to Strings.logsTabOverview(effectiveLang),
+                    "1" to Strings.logsTabExits(effectiveLang),
+                    "2" to Strings.logsTabAppLog(effectiveLang)
+                ),
+                selected = logTab.toString(),
+                onSelect = { logTab = it.toIntOrNull() ?: 0 }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                color = Color(0xFF0D0D0F),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, AppleHairline)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = logContent,
+                        color = Color(0xFFE2E8F0),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { logRefreshTick++ },
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AppleHairline),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(Strings.logsRefresh(effectiveLang), fontSize = 12.sp, color = AppleTextPrimary)
+                }
+                Button(
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val full = KioskLogger.buildFullDiagnosticReport(context)
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Smarthome Kiosk Logs", full))
+                        Toast.makeText(context, Strings.logsCopiedToast(effectiveLang), Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(Strings.logsCopy(effectiveLang), fontSize = 12.sp)
+                }
+                Button(
+                    onClick = {
+                        KioskLogger.clearLogs(context)
+                        logRefreshTick++
+                        Toast.makeText(context, Strings.logsClearedToast(effectiveLang), Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppleRed.copy(alpha = 0.18f), contentColor = AppleRed),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(Strings.logsClear(effectiveLang), fontSize = 12.sp)
+                }
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -946,443 +1436,246 @@ fun SettingsDialog(
                 .safeContentPadding(),
             color = AppleBgDark
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Apple Top Navigation Bar
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = AppleSurfaceDark,
-                    border = BorderStroke(1.dp, AppleHairline)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = onDismiss) {
-                            Text(Strings.cancel(effectiveLang), color = AppleBlue, fontSize = 14.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = Strings.settingsTitle(effectiveLang),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AppleTextPrimary
-                            )
-                            Text(
-                                text = "Smarthome Kiosk v$currentVersion",
-                                fontSize = 11.sp,
-                                color = AppleTextSecondary
-                            )
-                        }
-                        Button(
-                            onClick = {
-                                settings.appLanguage = appLanguage
-                                settings.dashboardUrl = url
-                                settings.settingsPassword = password
-                                settings.pinProtectionEnabled = pinProtectionEnabled
-                                settings.kioskEnabled = kioskEnabled
-                                settings.screenOffMethod = screenOffMethod
-                                settings.screenTimeoutMinutes = timeoutMinutes.toIntOrNull() ?: 0
-                                settings.motionDetectionEnabled = motionEnabled
-                                settings.motionDetectionSensitivity = sensitivity.toInt()
-                                settings.motionDetectionDebug = motionDebug
-                                settings.httpPort = apiPort.toIntOrNull() ?: 8080
-                                settings.httpPassword = apiPassword
-                                settings.mdnsEnabled = mdnsEnabled
-                                settings.ignoreSslErrors = ignoreSslErrors
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isWide = maxWidth >= 600.dp
+                val activeItem = sidebarItems.first { it.id == selectedSection }
 
-                                onSave()
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text(Strings.save(effectiveLang), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-
-                // Centered iPadOS Grouped Inset Scroll Column
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .widthIn(max = 820.dp)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    // 1. Allgemein & Sprache + App-Update
-                    AppleSectionHeader(Strings.sectionGeneral(effectiveLang))
-                    AppleGroupCard {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = Strings.appLanguageLabel(effectiveLang),
-                                fontSize = 13.sp,
-                                color = AppleTextSecondary,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                            AppleSegmentedControl(
-                                options = listOf(
-                                    AppLanguage.AUTO.code to "Auto",
-                                    AppLanguage.DE.code to "Deutsch 🇩🇪",
-                                    AppLanguage.EN.code to "English 🇬🇧"
-                                ),
-                                selected = appLanguage,
-                                onSelect = { appLanguage = it }
-                            )
-                        }
-                        AppleHairlineDivider()
-                        Row(
+                if (isWide) {
+                    // iPadOS Split-View: Fixed Left Sidebar + Right Detail Pane
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        // Left Sidebar
+                        Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .width(248.dp)
+                                .fillMaxHeight()
+                                .background(AppleSurfaceDark)
+                                .padding(14.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("App-Update", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppleTextPrimary)
-                                Text("Version $currentVersion", fontSize = 12.sp, color = AppleTextSecondary)
-                            }
-                            Button(
-                                onClick = onCheckForUpdates,
-                                enabled = !isCheckingForUpdates,
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                if (isCheckingForUpdates) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
-                                        color = Color.White
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Brush.linearGradient(listOf(AppleBlue, Color(0xFF5E5CE6)))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.DesktopWindows, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                                Column {
+                                    Text("Smarthome Kiosk", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AppleTextPrimary)
+                                    Text("v$currentVersion · ${Build.MODEL}", fontSize = 11.sp, color = AppleTextSecondary, maxLines = 1)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                sidebarItems.forEach { item ->
+                                    val isSelected = selectedSection == item.id
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isSelected) AppleSegActive else Color.Transparent)
+                                            .clickable { selectedSection = item.id }
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(item.badgeColor),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(item.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        }
+                                        Text(
+                                            text = item.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) AppleTextPrimary else AppleTextSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = AppleHairline, modifier = Modifier.padding(vertical = 10.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onDismiss,
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, AppleHairline),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(Strings.cancel(effectiveLang), fontSize = 12.sp, color = AppleTextSecondary, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = saveAndCloseAction,
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(Strings.save(effectiveLang), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                }
+                            }
+                        }
+
+                        VerticalDivider(color = AppleHairline, thickness = 1.dp)
+
+                        // Right Detail Pane
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(AppleBgDark)
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = AppleSurfaceDark,
+                                border = BorderStroke(1.dp, AppleHairline)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = activeItem.title,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppleTextPrimary
                                     )
-                                } else {
-                                    Text(Strings.checkForUpdatesBtn(effectiveLang), fontSize = 13.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = onDismiss) {
+                                            Text(Strings.cancel(effectiveLang), color = AppleTextSecondary, fontSize = 13.sp)
+                                        }
+                                        Button(
+                                            onClick = saveAndCloseAction,
+                                            shape = RoundedCornerShape(999.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(Strings.saveAndClose(effectiveLang), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (selectedSection == 5) {
+                                EmbeddedLogsContent(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .padding(20.dp)
+                                )
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .widthIn(max = 760.dp)
+                                        .verticalScroll(scrollState)
+                                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                                ) {
+                                    SectionDetailContent()
+                                    Spacer(modifier = Modifier.height(24.dp))
                                 }
                             }
                         }
                     }
-
-                    // 2. Dashboard & Sicherheit
-                    AppleSectionHeader(Strings.dashboardUrlLabel(effectiveLang))
-                    AppleGroupCard {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = url,
-                                onValueChange = { url = it },
-                                label = { Text(Strings.dashboardUrlLabel(effectiveLang)) },
-                                placeholder = { Text("http://192.168.178.101:3000") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                } else {
+                    // Narrow Portrait Layout: Top Bar + Horizontal Chip Strip
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = AppleSurfaceDark,
+                            border = BorderStroke(1.dp, AppleHairline)
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(Strings.reloadPageBtn(effectiveLang), fontSize = 15.sp, color = AppleTextPrimary)
-                                OutlinedButton(
-                                    onClick = onReload,
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, AppleBlue),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppleBlue)
-                                ) {
-                                    Text(Strings.reloadPageBtn(effectiveLang), fontSize = 13.sp)
+                                TextButton(onClick = onDismiss) {
+                                    Text(Strings.cancel(effectiveLang), color = AppleBlue, fontSize = 14.sp)
                                 }
-                            }
-                        }
-                        AppleHairlineDivider()
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                label = { Text(Strings.settingsPinLabel(effectiveLang)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        AppleHairlineDivider()
-                        AppleToggleRow(
-                            title = Strings.pinProtectionToggle(effectiveLang),
-                            subtitle = Strings.pinProtectionToggleDesc(effectiveLang),
-                            checked = pinProtectionEnabled,
-                            onCheckedChange = { pinProtectionEnabled = it }
-                        )
-                        AppleHairlineDivider()
-                        AppleToggleRow(
-                            title = Strings.ignoreSslToggle(effectiveLang),
-                            subtitle = Strings.ignoreSslToggleDesc(effectiveLang),
-                            checked = ignoreSslErrors,
-                            onCheckedChange = { ignoreSslErrors = it }
-                        )
-                    }
-
-                    // 3. Display & Kiosk-Modus
-                    AppleSectionHeader(Strings.sectionDisplayKiosk(effectiveLang))
-                    AppleGroupCard {
-                        AppleToggleRow(
-                            title = Strings.lockTaskToggle(effectiveLang),
-                            subtitle = Strings.lockTaskDesc(effectiveLang),
-                            checked = kioskEnabled,
-                            onCheckedChange = { kioskEnabled = it }
-                        )
-                        AppleHairlineDivider()
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedTextField(
-                                value = timeoutMinutes,
-                                onValueChange = { timeoutMinutes = it },
-                                label = { Text(Strings.screenTimeoutLabel(effectiveLang)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = Strings.screenOffMethodLabel(effectiveLang),
-                                fontSize = 13.sp,
-                                color = AppleTextSecondary
-                            )
-                            val normalizedMethod = if (screenOffMethod == "native") "admin" else screenOffMethod
-                            AppleSegmentedControl(
-                                options = listOf(
-                                    "fake" to "Schwarzbild",
-                                    "system" to "System",
-                                    "admin" to "Admin"
-                                ),
-                                selected = normalizedMethod,
-                                onSelect = { screenOffMethod = it }
-                            )
-                            val methodDesc = when (normalizedMethod) {
-                                "system" -> Strings.methodSystemDesc(effectiveLang)
-                                "admin" -> Strings.methodNativeDesc(effectiveLang)
-                                else -> Strings.methodFakeDesc(effectiveLang)
-                            }
-                            Text(text = methodDesc, fontSize = 12.sp, color = AppleTextSecondary)
-                        }
-                    }
-
-                    if ((screenOffMethod == "admin" || screenOffMethod == "native") && !isAdminActive) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF2C1618)),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, AppleRed.copy(alpha = 0.4f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(Strings.deviceAdminSection(effectiveLang), fontWeight = FontWeight.Bold, color = AppleRed)
-                                Text(Strings.deviceAdminDesc(effectiveLang), fontSize = 12.sp, color = AppleTextPrimary)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    color = AppleSurfaceDark,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text(
-                                            text = Strings.restrictedSettingsTitle(effectiveLang),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            color = AppleOrange
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = Strings.restrictedSettingsDesc(effectiveLang),
-                                            fontSize = 11.sp,
-                                            lineHeight = 15.sp,
-                                            color = AppleTextSecondary
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            try {
-                                                val intent = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                                    data = Uri.fromParts("package", context.packageName, null)
-                                                }
-                                                context.startActivity(intent)
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, "Konnte App-Info nicht öffnen: " + e.localizedMessage, Toast.LENGTH_SHORT).show()
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(999.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(Strings.openAppInfoBtn(effectiveLang), fontSize = 11.sp, color = AppleTextPrimary)
-                                    }
-                                    Button(
-                                        onClick = {
-                                            try {
-                                                val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
-                                                    putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
-                                                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Erforderlich zum automatischen Ausschalten des Displays.")
-                                                }
-                                                context.startActivity(intent)
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, "Fehler beim Öffnen: " + e.localizedMessage, Toast.LENGTH_LONG).show()
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(999.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppleRed, contentColor = Color.White),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(Strings.activateAdminBtn(effectiveLang), fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 4. Kamera-Bewegungserkennung
-                    AppleSectionHeader(Strings.sectionMotion(effectiveLang))
-                    AppleGroupCard {
-                        AppleToggleRow(
-                            title = Strings.motionDetectionToggle(effectiveLang),
-                            checked = motionEnabled,
-                            onCheckedChange = { motionEnabled = it }
-                        )
-                        if (motionEnabled) {
-                            AppleHairlineDivider()
-                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(Strings.motionSensitivity(effectiveLang, sensitivity.toInt()), fontSize = 14.sp, color = AppleTextPrimary)
-                                    Text("${sensitivity.toInt()}%", fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = AppleBlue)
-                                }
-                                Slider(
-                                    value = sensitivity,
-                                    onValueChange = { sensitivity = it },
-                                    valueRange = 10f..95f,
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = Color.White,
-                                        activeTrackColor = AppleBlue,
-                                        inactiveTrackColor = AppleElevatedDark
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            AppleHairlineDivider()
-                            AppleToggleRow(
-                                title = Strings.motionDebugToggle(effectiveLang),
-                                subtitle = Strings.motionDebugDesc(effectiveLang),
-                                checked = motionDebug,
-                                onCheckedChange = { motionDebug = it }
-                            )
-                        }
-                    }
-
-                    if (motionEnabled && motionDebug && !hasOverlayPermission) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        AppleGroupCard {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(Strings.overlaySection(effectiveLang), fontWeight = FontWeight.Bold, color = AppleOrange)
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(Strings.settingsTitle(effectiveLang), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppleTextPrimary)
                                 Button(
-                                    onClick = {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                            val intent = Intent(
-                                                AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                Uri.parse("package:${context.packageName}")
-                                            )
-                                            context.startActivity(intent)
-                                        }
-                                    },
+                                    onClick = saveAndCloseAction,
                                     shape = RoundedCornerShape(999.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = AppleBlue)
+                                    colors = ButtonDefaults.buttonColors(containerColor = AppleBlue, contentColor = Color.White),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                 ) {
-                                    Text(Strings.overlayGrantBtn(effectiveLang))
+                                    Text(Strings.save(effectiveLang), fontSize = 13.sp)
                                 }
                             }
                         }
-                    }
 
-                    // 5. Lokale REST API & Netzwerk
-                    AppleSectionHeader(Strings.sectionRestApi(effectiveLang))
-                    AppleGroupCard {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = apiPort,
-                                onValueChange = { apiPort = it },
-                                label = { Text(Strings.httpPortLabel(effectiveLang)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = apiPassword,
-                                onValueChange = { apiPassword = it },
-                                label = { Text(Strings.apiPasswordLabel(effectiveLang)) },
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        AppleHairlineDivider()
-                        AppleToggleRow(
-                            title = Strings.mdnsToggle(effectiveLang),
-                            subtitle = Strings.mdnsDesc(effectiveLang),
-                            checked = mdnsEnabled,
-                            onCheckedChange = { mdnsEnabled = it }
-                        )
-                    }
-
-                    // 6. Diagnose, Assistent & System
-                    AppleSectionHeader(Strings.sectionLogs(effectiveLang))
-                    AppleGroupCard {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onOpenLogs() }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .background(AppleSurfaceDark)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(Strings.openLogsBtn(effectiveLang), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppleBlue)
-                            Text("›", fontSize = 18.sp, color = AppleTextSecondary)
+                            sidebarItems.forEach { item ->
+                                val isSelected = selectedSection == item.id
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (isSelected) AppleBlue else AppleSegBg)
+                                        .clickable { selectedSection = item.id }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = item.title,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isSelected) Color.White else AppleTextSecondary
+                                    )
+                                }
+                            }
                         }
-                        AppleHairlineDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onStartSetupWizard() }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(Strings.rerunWizardBtn(effectiveLang), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppleTextPrimary)
-                            Text("›", fontSize = 18.sp, color = AppleTextSecondary)
+
+                        if (selectedSection == 5) {
+                            EmbeddedLogsContent(modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp))
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .verticalScroll(scrollState)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                SectionDetailContent()
+                                Spacer(modifier = Modifier.height(24.dp))
+                            }
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Close App Button (Apple Red Tinted Pill)
-                    Button(
-                        onClick = { (context as? Activity)?.finish() },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppleRed.copy(alpha = 0.16f),
-                            contentColor = AppleRed
-                        ),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
-                    ) {
-                        Text(Strings.closeApp(effectiveLang), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp))
                     }
                 }
             }
